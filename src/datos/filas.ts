@@ -52,7 +52,8 @@ export interface EjercicioMusculo extends Sincronizable {
 }
 
 export interface Rutina extends Sincronizable { id: string; codigo: string; nombre: string; orden: number }
-export interface RutinaEjercicio extends Sincronizable { id: string; rutina_id: string; ejercicio_id: string; orden: number }
+/** series: cuántas series planificas; null = las mismas que la última vez. */
+export interface RutinaEjercicio extends Sincronizable { id: string; rutina_id: string; ejercicio_id: string; orden: number; series?: number | null }
 
 export interface EntrenoFila extends Sincronizable {
   id: string;
