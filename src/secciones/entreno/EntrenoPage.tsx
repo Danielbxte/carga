@@ -7,6 +7,9 @@ import { useEntreno } from './useEntreno.ts';
 import { descartarEntreno, terminarEntreno } from './acciones.ts';
 import { usePantallaEncendida } from './usePantallaEncendida.ts';
 import { ElegirEjercicio } from './ElegirEjercicio.tsx';
+import { FichaEditor } from '../mas/FichaPage.tsx';
+import { HistorialEjercicio } from '../progreso/HistorialEjercicio.tsx';
+import { useEntrenos } from '../../datos/index.ts';
 
 type Menu = { tipo: 'entreno' } | { tipo: 'ejercicio' } | { tipo: 'serie'; indice: number } | null;
 type Confirmacion = 'descartar' | 'quitar-ejercicio' | { borrarSerie: number } | null;
@@ -22,6 +25,9 @@ export function EntrenoPage() {
   const [confirmar, setConfirmar] = useState<Confirmacion>(null);
   const [elegir, setElegir] = useState<Elegir>(null);
   const terminando = useRef(false);
+  /** Capas que se abren encima del entreno (sin salir de él). */
+  const [capa, setCapa] = useState<'historial' | 'ficha' | null>(null);
+  const entrenos = useEntrenos();
   usePantallaEncendida(e.pantallaEncendida && !!e.borrador);
 
   if (e.cargando) return <div className="pantalla" aria-busy="true" />;
@@ -30,6 +36,8 @@ export function EntrenoPage() {
   const b = e.borrador;
   const actual = e.vista[e.activo];
   const ficha = actual?.ficha;
+
+  const tieneHistorial = !!ficha && !!entrenos?.some((x) => x.tipo === 'completo' && x.ejercicios.some((h) => h.ejercicioId === ficha.id));
 
   const terminar = async () => {
     if (!b.ejercicios.some((x) => x.series.some((s) => s.hecha))) { setConfirmar('descartar'); return; }
@@ -121,8 +129,8 @@ export function EntrenoPage() {
         alCerrar={() => setMenu(null)}
         acciones={[
           { texto: 'Cambiar por otro ejercicio', signo: '⇄', alPulsar: () => { setElegir('cambiar'); setMenu(null); } },
-          { texto: 'Ver historial', signo: '→', alPulsar: () => navegar('/progreso') },
-          { texto: 'Editar ficha', signo: '→', alPulsar: () => ficha && navegar(`/mas/ejercicio/${ficha.id}`) },
+          { texto: 'Ver historial', signo: tieneHistorial ? '→' : 'SIN SESIONES', desactivada: !tieneHistorial, alPulsar: () => { setCapa('historial'); setMenu(null); } },
+          { texto: 'Editar ejercicio', signo: '→', alPulsar: () => { setCapa('ficha'); setMenu(null); } },
           { texto: 'Quitar de este entreno', signo: '×', peligro: true, alPulsar: () => { setConfirmar('quitar-ejercicio'); setMenu(null); } },
         ]}
       />
@@ -157,6 +165,12 @@ export function EntrenoPage() {
         alCerrar={() => setElegir(null)}
         alElegir={(ids) => { if (elegir === 'cambiar') e.cambiarEjercicio(ids[0]); else e.añadirEjercicios(ids); setElegir(null); }}
       />
+      {capa === 'historial' && ficha ? <HistorialEjercicio ejercicioId={ficha.id} volver="ENTRENO" alCerrar={() => setCapa(null)} /> : null}
+      {capa === 'ficha' && ficha ? (
+        <div className="capa" style={{ background: 'var(--ground)', justifyContent: 'flex-start', overflowY: 'auto' }}>
+          <FichaEditor id={ficha.id} volver="ENTRENO" alSalir={() => setCapa(null)} alNoExiste={() => setCapa(null)} />
+        </div>
+      ) : null}
     </div>
   );
 }
