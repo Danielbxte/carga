@@ -1,0 +1,105 @@
+/**
+ * Forma de las filas, igual que en Supabase (snake_case), para que la
+ * sincronización copie sin transformar. `_pendiente` solo existe en el móvil:
+ * 1 = cambiado aquí y aún sin subir.
+ */
+export interface Sincronizable {
+  user_id: string;
+  actualizado: string;
+  borrado?: string | null;
+  _pendiente?: 0 | 1;
+}
+
+export interface Musculo { id: number; nombre: string; grupo: string; orden: number }
+export interface Seccion { id: number; musculo_id: number; nombre: string; orden: number }
+
+export interface Perfil extends Sincronizable {
+  descanso_seg: number;
+  rir_objetivo: number;
+  sugerencias: boolean;
+  aviso_estancamiento: boolean;
+  pantalla_encendida: boolean;
+  objetivo_series: number;
+  musculos_radar: number[];
+}
+
+export interface ObjetivoMusculo extends Sincronizable { musculo_id: number; series: number }
+
+export type TipoCarga = 'barra' | 'mancuernas' | 'maquina' | 'polea' | 'multipower' | 'peso_corporal';
+
+export interface EjercicioFila extends Sincronizable {
+  id: string;
+  catalogo_id: number | null;
+  nombre: string;
+  siglas: string;
+  grupo: string;
+  tipo_carga: TipoCarga;
+  unilateral: boolean;
+  peso_corporal: boolean;
+  contar_indirectas: boolean;
+  reps_min: number;
+  reps_max: number;
+  descanso_seg: number | null;
+  nota: string | null;
+}
+
+export interface EjercicioMusculo extends Sincronizable {
+  ejercicio_id: string;
+  musculo_id: number;
+  rol: 'principal' | 'secundario';
+  factor: number;
+  seccion_id: number | null;
+}
+
+export interface Rutina extends Sincronizable { id: string; codigo: string; nombre: string; orden: number }
+export interface RutinaEjercicio extends Sincronizable { id: string; rutina_id: string; ejercicio_id: string; orden: number }
+
+export interface EntrenoFila extends Sincronizable {
+  id: string;
+  rutina_id: string | null;
+  nombre: string;
+  fecha: string;
+  inicio: string | null;
+  fin: string | null;
+  tipo: 'completo' | 'parcial';
+  calidad: number | null;
+  dificultad: number | null;
+}
+
+export interface EntrenoEjercicio extends Sincronizable { id: string; entreno_id: string; ejercicio_id: string; orden: number }
+
+export interface SerieFila extends Sincronizable {
+  id: string;
+  entreno_ejercicio_id: string;
+  orden: number;
+  kg: number;
+  reps: number;
+  rir: number | null;
+  peso_corporal_kg: number | null;
+  serie_padre_id: string | null;
+}
+
+export interface RegistroCorporal extends Sincronizable {
+  id: string;
+  fecha: string;
+  tipo: string;
+  valor: number;
+  unidad: string;
+}
+
+/** Entreno en curso: vive solo en el móvil hasta que lo terminas. */
+export interface Borrador {
+  clave: 'actual';
+  id: string;
+  rutina_id: string | null;
+  nombre: string;
+  codigo: string;
+  inicio: number;
+  activo: number;
+  usarSugerencia: Record<string, boolean>;
+  fin_descanso: number | null;
+  ejercicios: {
+    ejercicio_id: string;
+    series: { kg: string; reps: string; rir: string; drop: boolean; hecha: boolean }[];
+  }[];
+}
