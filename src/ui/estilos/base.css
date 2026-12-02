@@ -1,0 +1,52 @@
+/* Carga · base de la app: fondo, márgenes seguros del iPhone y piezas de pantalla. */
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body, #raiz { margin: 0; min-height: 100%; background: var(--ground); }
+body {
+  color: var(--text);
+  font: 16px/1.4 var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+a { color: inherit; }
+button { font: inherit; }
+input, textarea, select { font-size: 16px; } /* 16 px evita el zoom automático de iOS */
+
+/* Pantalla: columna completa con hueco para la barra de pestañas y los márgenes seguros */
+.pantalla { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.pantalla__contenido { padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+
+/* Cabecera con el degradado de la marca */
+.cabecera {
+  background: linear-gradient(180deg, var(--haze) 0%, var(--accent) 45%, var(--ground) 100%);
+  padding: calc(env(safe-area-inset-top) + 20px) 20px 22px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.cabecera__fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cabecera .c-label { color: var(--ground); }
+.cabecera__enlace { color: var(--ground); text-decoration: none; padding: 12px 0; }
+
+/* Título de pantalla: condensada, mayúsculas y una línea (el tamaño lo ajusta <Titulo>) */
+.titulo {
+  margin: 0; color: var(--ink);
+  font-family: var(--font-condensed); font-weight: 800; font-stretch: 75%;
+  line-height: 1; letter-spacing: -0.01em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.subtitulo { margin: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.04em; color: var(--ink); }
+
+/* Barra de pestañas fija abajo */
+.c-tabbar { position: sticky; bottom: 0; margin-top: auto; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 10; }
+
+/* Capa de hojas y diálogos */
+.capa { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
+.capa--centro { justify-content: center; padding: 24px; }
+
+.solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Variante «Negativo» del botón: bloque azul con el texto en negro (pantalla de acceso) */
+.c-btn--negativo {
+  min-height: 64px; background: var(--accent); border: 0; color: var(--ground);
+  font-family: var(--font-condensed); font-weight: 800; font-stretch: 75%;
+  font-size: 34px; letter-spacing: 0.02em; text-transform: uppercase;
+}

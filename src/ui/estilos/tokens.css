@@ -1,0 +1,31 @@
+/* Carga · tokens del sistema de diseño (generado desde tokens.json del sistema Carga). No editar a mano. */
+:root {
+  --ground: #0a0a0b;
+  --panel: #1b1c1f;
+  --panel-deep: #121315;
+  --hairline: #2c2e33;
+  --line-strong: #44474e;
+  --ink: #eef0f3;
+  --text: #d8dbe0;
+  --muted: #8d929b;
+  --ghost: #5c6068;
+  --accent: #3d6fd1;
+  --accent-light: #7fa3ec;
+  --accent-deep: #2f4a80;
+  --haze: #b9c3d3;
+  --drop: #e08a7a;
+  --idle: #2a2c31;
+  --font-condensed: "Archivo", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;
+  --radius-0: 0px;
+  --touch: 44px;
+  --field: 46px;
+  --primary-button: 56px;
+}
