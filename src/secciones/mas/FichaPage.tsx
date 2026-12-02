@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Boton, Cabecera, Dialogo, FilaMenu, Interruptor, Selector } from '../../ui/index.ts';
 import { formatoReloj } from '../../ui/Descanso.tsx';
@@ -12,10 +12,28 @@ const CARGAS: { valor: TipoCarga; texto: string }[] = [
 ];
 const numero = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 
-/** Ficha de un ejercicio: datos, músculos (principal e indirectos), progresión, descanso y nota. */
+/** Ficha de un ejercicio como página (desde Más → Biblioteca). */
 export function FichaPage() {
   const { id = 'nuevo' } = useParams();
   const navegar = useNavigate();
+  return (
+    <FichaEditor id={id} volver="BIBLIOTECA" alSalir={() => navegar(-1)}
+      alBorrar={() => navegar('/mas/biblioteca', { replace: true })} alNoExiste={() => navegar('/mas/biblioteca', { replace: true })} />
+  );
+}
+
+interface PropsEditor {
+  id: string;
+  /** Texto del enlace de volver («BIBLIOTECA», «ENTRENO»…). */
+  volver: string;
+  alSalir: () => void;
+  /** Sin esto no se ofrece borrar (por ejemplo, durante un entreno). */
+  alBorrar?: () => void;
+  alNoExiste: () => void;
+}
+
+/** Ficha de un ejercicio: datos, músculos (principal e indirectos), progresión, descanso y nota. */
+export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: PropsEditor) {
   const musculos = useMusculos();
   const secciones = useSecciones();
   const perfil = usePerfil();
@@ -46,7 +64,7 @@ export function FichaPage() {
   }, [guardado, ficha]);
 
   if (guardado === undefined || !ficha) return <div className="pantalla" aria-busy="true" />;
-  if (id !== 'nuevo' && !guardado.ficha) return <Navigate to="/mas/biblioteca" replace />;
+  if (id !== 'nuevo' && !guardado.ficha) { queueMicrotask(alNoExiste); return null; }
 
   const poner = <K extends keyof FichaEditable>(k: K, v: FichaEditable[K]) => setFicha({ ...ficha, [k]: v });
   const principal = lista.find((m) => m.rol === 'principal');
@@ -63,14 +81,14 @@ export function FichaPage() {
     if (!principal) return setError('Elige el músculo principal.');
     if (ficha.reps_min > ficha.reps_max) return setError('Las reps mínimas no pueden pasar de las máximas.');
     await guardarFicha(ficha, lista, guardado.musculos);
-    navegar(-1);
+    alSalir();
   };
 
   const chip = (activo: boolean) => ({ className: `c-btn ${activo ? 'c-btn--accent' : 'c-btn--outline'}`, style: { minHeight: 36, padding: '0 10px', fontSize: 12 } });
 
   return (
     <div className="pantalla">
-      <Cabecera izquierda="BIBLIOTECA" volverA="/mas/biblioteca" derecha={id === 'nuevo' ? 'EJERCICIO NUEVO' : 'FICHA DE EJERCICIO'}>
+      <Cabecera izquierda={volver} alVolver={alSalir} derecha={id === 'nuevo' ? 'EJERCICIO NUEVO' : 'FICHA DE EJERCICIO'}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 80px', gap: 8 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="c-label">NOMBRE</span>
@@ -145,8 +163,8 @@ export function FichaPage() {
           <textarea className="c-field" rows={3} value={ficha.nota ?? ''} placeholder="Ajustes de la máquina, agarre…" onChange={(e) => poner('nota', e.target.value)} style={{ textAlign: 'left', padding: 12, height: 'auto', fontWeight: 400, resize: 'vertical' }} />
         </label>
 
-        <div style={{ display: 'grid', gridTemplateColumns: id === 'nuevo' ? '1fr' : 'auto minmax(0, 1fr)', gap: 8 }}>
-          {id !== 'nuevo' ? <Boton variante="contorno" style={{ color: 'var(--drop)', borderColor: 'var(--hairline)' }} onClick={() => setConfirmar(true)}>BORRAR</Boton> : null}
+        <div style={{ display: 'grid', gridTemplateColumns: id === 'nuevo' || !alBorrar ? '1fr' : 'auto minmax(0, 1fr)', gap: 8 }}>
+          {id !== 'nuevo' && alBorrar ? <Boton variante="contorno" style={{ color: 'var(--drop)', borderColor: 'var(--hairline)' }} onClick={() => setConfirmar(true)}>BORRAR</Boton> : null}
           <Boton variante="principal" onClick={() => void guardarTodo()}>Guardar</Boton>
         </div>
         <span className="c-label">AL GUARDAR SE RECALCULA EL VOLUMEN DE LOS ENTRENOS ANTIGUOS.</span>
@@ -154,7 +172,7 @@ export function FichaPage() {
 
       <Dialogo abierto={error !== null} titulo="Falta algo" texto={error ?? ''} confirmar="Vale" alConfirmar={() => setError(null)} alCancelar={() => setError(null)} />
       <Dialogo abierto={confirmar} titulo={`¿Borrar ${ficha.nombre.toLowerCase()}?`} texto="Desaparece de la biblioteca y de tus rutinas. Los entrenos ya hechos con él se conservan." confirmar="Borrar"
-        alCancelar={() => setConfirmar(false)} alConfirmar={async () => { await borrarEjercicio(ficha.id); navegar('/mas/biblioteca', { replace: true }); }} />
+        alCancelar={() => setConfirmar(false)} alConfirmar={async () => { await borrarEjercicio(ficha.id); alBorrar?.(); }} />
     </div>
   );
 }
