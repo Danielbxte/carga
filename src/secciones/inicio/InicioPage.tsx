@@ -82,16 +82,25 @@ export function InicioPage() {
       </Cabecera>
 
       <div className="pantalla__contenido">
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 4px' }}>
+        {/* Empezar: bloque cuadrado azul a la izquierda y, al lado, lo que hiciste por última vez */}
+        <div style={{ display: 'grid', gridTemplateColumns: '132px minmax(0, 1fr)', gap: 14, alignItems: 'stretch' }}>
           <button type="button" className="c-btn c-btn--accent" onClick={() => (borrador ? navegar('/entreno') : setEligiendo(true))}
-            style={{ width: 'min(62vw, 240px)', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 10, padding: 16, whiteSpace: 'normal' }}>
-            <span style={{ font: '800 40px/0.95 var(--font-condensed)', fontStretch: '75%', textTransform: 'uppercase', color: 'var(--ground)' }}>
-              {borrador ? <>Seguir<br />entreno</> : <>Empezar<br />entreno</>}
-            </span>
-            <span className="c-label" style={{ color: 'var(--ground)' }}>
-              {borrador ? `${borrador.codigo ? borrador.codigo + ' · ' : ''}${borrador.nombre}`.toUpperCase() : 'ELIGE RUTINA →'}
+            aria-label={borrador ? 'Seguir entrenamiento' : 'Empezar entrenamiento'}
+            style={{ aspectRatio: '1', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-start', padding: 12, textAlign: 'left', whiteSpace: 'normal' }}>
+            <span style={{ alignSelf: 'flex-end', font: '500 20px var(--font-display)', color: 'var(--ground)', lineHeight: 1 }}>{borrador ? '●' : '→'}</span>
+            <span style={{ font: '800 22px/0.92 var(--font-condensed)', fontStretch: '75%', textTransform: 'uppercase', color: 'var(--ground)' }}>
+              {borrador ? <>Seguir<br />entrena&shy;miento</> : <>Empezar<br />entrena&shy;miento</>}
             </span>
           </button>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)', padding: '10px 0' }}>
+            <span className="c-label">{borrador ? 'EN CURSO' : 'ÚLTIMO ENTRENO'}</span>
+            <span style={{ font: '800 26px/1 var(--font-condensed)', fontStretch: '75%', textTransform: 'uppercase', color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {borrador ? `${borrador.codigo ? borrador.codigo + ' · ' : ''}${borrador.nombre}` : ultimo ? `${rutinaUltimo?.codigo ? rutinaUltimo.codigo + ' · ' : ''}${ultimo.nombre}` : 'Ninguno aún'}
+            </span>
+            <span className="c-label">
+              {borrador ? 'TOCA PARA VOLVER' : ultimo ? `${corta.format(new Date(ultimo.fecha + 'T12:00')).toUpperCase()}${duracionUltimo !== null ? ` · ${formatearDuracion(duracionUltimo)}` : ''}` : 'ELIGE UNA RUTINA PARA EMPEZAR'}
+            </span>
+          </div>
         </div>
 
         <section>
@@ -105,7 +114,7 @@ export function InicioPage() {
             rutinas.map((r) => <FilaRutina key={r.id} codigo={r.codigo} nombre={r.nombre} a={`/rutina/${r.id}`} />)
           )}
           <div className="cabecera__fila" style={{ paddingTop: 10 }}>
-            <span className="c-label">{ultimo ? `ÚLTIMO: ${rutinaUltimo?.codigo ?? ultimo.nombre.toUpperCase()} · ${corta.format(new Date(ultimo.fecha + 'T12:00')).toUpperCase()}${duracionUltimo !== null ? ` · ${formatearDuracion(duracionUltimo)}` : ''}` : 'SIN ENTRENOS TODAVÍA'}</span>
+            <span />
             <div style={{ display: 'flex', gap: 8 }}>
               {rutinas.length > 0 ? <Boton variante="contorno" style={{ minHeight: 36, padding: '0 12px', fontSize: 13 }} onClick={() => void nueva()}>+ NUEVA</Boton> : null}
             </div>
