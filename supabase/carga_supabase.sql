@@ -130,6 +130,7 @@ create table public.rutina_ejercicios (
   rutina_id     uuid not null references public.rutinas(id) on delete cascade,
   ejercicio_id  uuid not null references public.ejercicios(id),
   orden         smallint not null,
+  series        smallint check (series between 1 and 20),  -- null = las de la última vez
   actualizado   timestamptz not null default now(),
   borrado       timestamptz
 );
