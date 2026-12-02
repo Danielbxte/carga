@@ -150,10 +150,12 @@ export function EntrenoPage() {
       />
       <ElegirEjercicio
         abierta={elegir !== null}
-        titulo={elegir === 'cambiar' ? 'CAMBIAR POR OTRO EJERCICIO' : 'AÑADIR EJERCICIO'}
+        varios={elegir === 'añadir'}
+        titulo={elegir === 'cambiar' ? 'CAMBIAR POR OTRO EJERCICIO' : 'AÑADIR EJERCICIOS'}
         grupo={elegir === 'cambiar' ? ficha?.grupo : undefined}
+        yaIncluidos={b.ejercicios.map((x) => x.ejercicio_id)}
         alCerrar={() => setElegir(null)}
-        alElegir={(id) => { if (elegir === 'cambiar') e.cambiarEjercicio(id); else e.añadirEjercicio(id); setElegir(null); }}
+        alElegir={(ids) => { if (elegir === 'cambiar') e.cambiarEjercicio(ids[0]); else e.añadirEjercicios(ids); setElegir(null); }}
       />
     </div>
   );
