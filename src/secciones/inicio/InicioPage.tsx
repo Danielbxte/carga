@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Boton, Cabecera, Dato, FilaMusculo, FilaRutina, MapaCuerpo, Vacio } from '../../ui/index.ts';
 import {
@@ -6,6 +6,8 @@ import {
 } from '../../dominio/index.ts';
 import { useBiblioteca, useBorrador, useEntrenos, useEntrenosFilas, useMusculos, useObjetivosPersonalizados, usePerfil, useRutinas } from '../../datos/index.ts';
 import { crearRutina } from './acciones.ts';
+import { iniciarEntreno } from '../entreno/acciones.ts';
+import { ElegirRutina } from './ElegirRutina.tsx';
 
 const corta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 
@@ -30,6 +32,7 @@ export function InicioPage() {
   const perfil = usePerfil();
   const personalizados = useObjetivosPersonalizados();
   const borrador = useBorrador();
+  const [eligiendo, setEligiendo] = useState(false);
 
   const semana = useMemo(() => {
     if (!biblioteca || !entrenos) return null;
@@ -79,15 +82,17 @@ export function InicioPage() {
       </Cabecera>
 
       <div className="pantalla__contenido">
-        {borrador ? (
-          <Link to="/entreno" className="c-suggest" style={{ textDecoration: 'none' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span className="c-label c-up">ENTRENO EN CURSO</span>
-              <span className="c-suggest__title">{borrador.codigo ? `${borrador.codigo} · ` : ''}{borrador.nombre}</span>
-            </div>
-            <span className="c-btn c-btn--accent">SEGUIR</span>
-          </Link>
-        ) : null}
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 4px' }}>
+          <button type="button" className="c-btn c-btn--accent" onClick={() => (borrador ? navegar('/entreno') : setEligiendo(true))}
+            style={{ width: 'min(62vw, 240px)', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 10, padding: 16, whiteSpace: 'normal' }}>
+            <span style={{ font: '800 40px/0.95 var(--font-condensed)', fontStretch: '75%', textTransform: 'uppercase', color: 'var(--ground)' }}>
+              {borrador ? <>Seguir<br />entreno</> : <>Empezar<br />entreno</>}
+            </span>
+            <span className="c-label" style={{ color: 'var(--ground)' }}>
+              {borrador ? `${borrador.codigo ? borrador.codigo + ' · ' : ''}${borrador.nombre}`.toUpperCase() : 'ELIGE RUTINA →'}
+            </span>
+          </button>
+        </div>
 
         <section>
           <div className="cabecera__fila" style={{ paddingBottom: 4 }}>
@@ -117,6 +122,9 @@ export function InicioPage() {
           <Link to="/progreso" className="c-label" style={{ padding: '12px 0', textDecoration: 'none' }}>VER TODOS LOS MÚSCULOS →</Link>
         </section>
       </div>
+
+      <ElegirRutina abierta={eligiendo} rutinas={rutinas} alCerrar={() => setEligiendo(false)} alCrear={() => { setEligiendo(false); void nueva(); }}
+        alElegir={async (rutinaId) => { if (entrenos) await iniciarEntreno(rutinaId, entrenos); setEligiendo(false); navegar('/entreno'); }} />
     </>
   );
 }

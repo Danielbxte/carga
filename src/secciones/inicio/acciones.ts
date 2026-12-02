@@ -36,8 +36,16 @@ export async function borrarRutina(id: string): Promise<void> {
   await borrar('rutinas', [id]);
 }
 
-export async function añadirALaRutina(rutinaId: string, ejercicioId: string, lineas: RutinaEjercicio[]): Promise<void> {
-  await guardar('rutina_ejercicios', [{ id: nuevoId(), rutina_id: rutinaId, ejercicio_id: ejercicioId, orden: lineas.length }]);
+/** Añade los ejercicios al final de la rutina, en el orden en que se eligieron. */
+export async function añadirALaRutina(rutinaId: string, ejercicioIds: string[], lineas: RutinaEjercicio[]): Promise<void> {
+  await guardar('rutina_ejercicios', ejercicioIds.map((ejercicio_id, i) => ({ id: nuevoId(), rutina_id: rutinaId, ejercicio_id, orden: lineas.length + i, series: null })));
+}
+
+/** Series planificadas para un ejercicio de la rutina (null = las de la última vez). */
+export async function cambiarSeries(linea: RutinaEjercicio, series: number | null): Promise<void> {
+  const { _pendiente, actualizado, user_id, ...resto } = linea;
+  void _pendiente; void actualizado; void user_id;
+  await guardar('rutina_ejercicios', [{ ...resto, series }]);
 }
 
 export async function quitarDeLaRutina(linea: RutinaEjercicio): Promise<void> {
