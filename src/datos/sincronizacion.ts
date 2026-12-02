@@ -49,7 +49,9 @@ async function subir(): Promise<void> {
     for (let i = 0; i < filas.length; i += 200) {
       const lote = filas.slice(i, i + 200);
       const envio = lote.map(({ _pendiente, actualizado, ...resto }) => resto);
-      const { error } = await supabase!.from(t.nombre).upsert(envio, { onConflict: t.conflicto });
+      // defaultToNull: false → si a una fila le falta una columna (p. ej. `creado` en las creadas en el móvil),
+      // el servidor usa su valor por defecto en vez de NULL.
+      const { error } = await supabase!.from(t.nombre).upsert(envio, { onConflict: t.conflicto, defaultToNull: false });
       if (error) throw new Error(`${t.nombre}: ${error.message}`);
       // Se marca como subida solo si nadie la ha vuelto a cambiar mientras tanto.
       await db.transaction('rw', tabla(t.nombre), async () => {
