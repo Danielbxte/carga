@@ -60,9 +60,10 @@ export function InicioPage() {
   });
   const estados = new Map<number, EstadoObjetivo>(filasMusculo.map((f) => [f.m.id, f.estado]));
   // En inicio, tres filas: los más avanzados y los que siguen a cero
-  const destacados = [...filasMusculo].filter((f) => f.objetivo > 0)
-    .sort((a, b) => b.series / b.objetivo - a.series / a.objetivo).slice(0, 2)
-    .concat(filasMusculo.filter((f) => f.series === 0 && f.objetivo > 0).slice(0, 1));
+  const masAvanzados = [...filasMusculo].filter((f) => f.objetivo > 0)
+    .sort((a, b) => b.series / b.objetivo - a.series / a.objetivo).slice(0, 2);
+  const destacados = masAvanzados
+    .concat(filasMusculo.filter((f) => f.series === 0 && f.objetivo > 0 && !masAvanzados.includes(f)).slice(0, 1));
 
   const ultimo = filas.filter((f) => f.tipo === 'completo').at(-1);
   const rutinaUltimo = ultimo ? rutinas.find((r) => r.id === ultimo.rutina_id) : undefined;
