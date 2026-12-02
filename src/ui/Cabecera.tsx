@@ -6,15 +6,19 @@ interface Props {
   izquierda: string;
   derecha?: ReactNode;
   volverA?: string;
+  /** Alternativa a `volverA` cuando volver no es cambiar de página (p. ej. cerrar una capa). */
+  alVolver?: () => void;
   children?: ReactNode;
 }
 
 /** Cabecera de pantalla con el degradado de la marca. */
-export function Cabecera({ izquierda, derecha, volverA, children }: Props) {
+export function Cabecera({ izquierda, derecha, volverA, alVolver, children }: Props) {
   return (
     <header className="cabecera">
       <div className="cabecera__fila">
-        {volverA ? (
+        {alVolver ? (
+          <button type="button" onClick={alVolver} className="c-label cabecera__enlace" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>← {izquierda}</button>
+        ) : volverA ? (
           <Link to={volverA} className="c-label cabecera__enlace">← {izquierda}</Link>
         ) : (
           <span className="c-label">{izquierda}</span>

@@ -5,6 +5,8 @@ export interface Accion {
   texto: string;
   signo?: string;
   peligro?: boolean;
+  /** En gris y sin poder pulsarse (con el motivo en `signo`). */
+  desactivada?: boolean;
   alPulsar: () => void;
 }
 
@@ -24,7 +26,8 @@ export function HojaAcciones({ abierta, titulo, acciones, alCerrar }: Props) {
         <span className="c-actionsheet__grip" />
         <span className="c-label" style={{ paddingBottom: 6 }}>{titulo}</span>
         {acciones.map((a) => (
-          <button key={a.texto} type="button" className={`c-action${a.peligro ? ' c-action--danger' : ''}`} onClick={a.alPulsar}>
+          <button key={a.texto} type="button" className={`c-action${a.peligro ? ' c-action--danger' : ''}`} onClick={a.alPulsar}
+            disabled={a.desactivada} style={a.desactivada ? { color: 'var(--muted)', opacity: 0.5, cursor: 'default' } : undefined}>
             {a.texto}
             <span className="c-label" style={{ color: a.peligro ? 'var(--drop)' : undefined }}>{a.signo ?? ''}</span>
           </button>
