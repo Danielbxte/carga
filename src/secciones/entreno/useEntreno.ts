@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  diferencia, estaEstancado, sesionesDeEjercicio, sugerirEjercicio, ultimaVez,
+  type Diferencia, type SugerenciaEjercicio, type UltimaVez,
+} from '../../dominio/index.ts';
+import { useBiblioteca, useBorrador, useEjerciciosFilas, useEntrenos, usePerfil, usePesos, type Borrador, type EjercicioFila } from '../../datos/index.ts';
+import { guardarBorrador } from './acciones.ts';
+import { pitar, prepararAudio } from './usePitido.ts';
+import type { ValoresSerie } from '../../ui/index.ts';
+
+const idx = (b: Borrador) => Math.min(b.activo, Math.max(0, b.ejercicios.length - 1));
+const formato = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : null; };
+
+export interface FilaVista {
+  indice: number;
+  etiqueta: 'SERIE' | 'DROP';
+  numero: string;
+  valores: ValoresSerie;
+  pistas: Partial<ValoresSerie>;
+  diferencias: { kg?: Diferencia; reps?: Diferencia; rir?: Diferencia };
+  hecha: boolean;
+}
+
+export interface EjercicioVista {
+  ficha: EjercicioFila | undefined;
+  anterior: UltimaVez | null;
+  sugerencia: SugerenciaEjercicio | null;
+  estancado: boolean;
+  usandoSugerencia: boolean;
+  filas: FilaVista[];
+  hecho: boolean;
+}
+
+/** Toda la lógica de la pantalla del entreno; la pantalla solo pinta lo que devuelve. */
+export function useEntreno() {
+  const guardado = useBorrador();
+  // Copia en memoria para escribir sin esperas; se guarda en el móvil tras cada cambio (agrupando los seguidos).
+  const [borrador, setBorrador] = useState<Borrador | null | undefined>(undefined);
+  useEffect(() => {
+    if (guardado === undefined) return;
+    setBorrador((actual) => (actual && guardado && actual.id === guardado.id ? actual : guardado ?? null));
+  }, [guardado]);
+  const pendiente = useRef<Borrador | null>(null);
+  useEffect(() => {
+    if (!borrador) return;
+    pendiente.current = borrador;
+    const t = setTimeout(() => { pendiente.current = null; void guardarBorrador(borrador); }, 300);
+    return () => clearTimeout(t);
+  }, [borrador]);
+  // Al salir de la pantalla se guarda lo último aunque no hayan pasado los 300 ms
+  useEffect(() => () => { if (pendiente.current) void guardarBorrador(pendiente.current); }, []);
+  const biblioteca = useBiblioteca();
+  const entrenos = useEntrenos();
+  const perfil = usePerfil();
+  const fichas = useEjerciciosFilas();
+  const pesos = usePesos();
+  const [ahora, setAhora] = useState(Date.now());
+  const pitado = useRef<number | null>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  const fichaPorId = useMemo(() => new Map<string, EjercicioFila>(fichas.map((f) => [f.id, f])), [fichas]);
+  const pesoCorporal = pesos.length ? Number(pesos[pesos.length - 1].valor) : null;
+
+  const cambiar = useCallback((f: (b: Borrador) => Borrador) => {
+    setBorrador((b) => (b ? f(structuredClone(b)) : b));
+  }, []);
+
+  // Descanso
+  const finDescanso = borrador?.fin_descanso ?? null;
+  const restante = finDescanso ? Math.max(0, (finDescanso - ahora) / 1000) : perfil.descanso_seg;
+  const descansoTerminado = finDescanso !== null && restante <= 0;
+  useEffect(() => {
+    if (descansoTerminado && pitado.current !== finDescanso) { pitado.current = finDescanso; pitar(); }
+  }, [descansoTerminado, finDescanso]);
+
+  const vista = useMemo((): EjercicioVista[] => {
+    if (!borrador || !biblioteca || !entrenos) return [];
+    return borrador.ejercicios.map((e) => {
+      const ficha = fichaPorId.get(e.ejercicio_id);
+      const anterior = ultimaVez(entrenos, e.ejercicio_id);
+      const reglas = { repsMin: ficha?.reps_min ?? 8, repsMax: ficha?.reps_max ?? 14, rirObjetivo: perfil.rir_objetivo };
+      const sugerencia = perfil.sugerencias && anterior ? sugerirEjercicio(anterior.series, reglas) : null;
+      const rms = sesionesDeEjercicio(entrenos, biblioteca, e.ejercicio_id).map((s) => s.mejorRm).filter((r): r is number => r !== null);
+      const estancado = perfil.aviso_estancamiento && estaEstancado(rms);
+      const usandoSugerencia = Boolean(borrador.usarSugerencia[e.ejercicio_id] && sugerencia);
+      const previasNormales = anterior?.series.filter((s) => !s.esDropset) ?? [];
+      let n = 0;
+      const filas = e.series.map((s, indice): FilaVista => {
+        if (s.drop) {
+          return { indice, etiqueta: 'DROP', numero: '↓', valores: { kg: s.kg, reps: s.reps, rir: '' }, pistas: { kg: 'kg', reps: 'reps' }, diferencias: {}, hecha: s.hecha };
+        }
+        const j = n++;
+        const previa = previasNormales[j];
+        const sug = usandoSugerencia ? sugerencia?.series[j] : undefined;
+        const pistas: Partial<ValoresSerie> = sug
+          ? { kg: sug.kg === null ? `↑${formato.format(sug.kgAnterior)}` : formato.format(sug.kg), reps: String(sug.reps), rir: String(sug.rir) }
+          : previa ? { kg: formato.format(previa.kg), reps: String(previa.reps), rir: previa.rir === null ? '' : String(previa.rir) } : {};
+        const kg = num(s.kg), reps = num(s.reps), rir = num(s.rir);
+        return {
+          indice, etiqueta: 'SERIE', numero: String(j + 1).padStart(2, '0'),
+          valores: { kg: s.kg, reps: s.reps, rir: s.rir }, pistas, hecha: s.hecha,
+          diferencias: {
+            kg: kg === null ? undefined : diferencia('kg', kg, previa?.kg),
+            reps: reps === null ? undefined : diferencia('reps', reps, previa?.reps),
+            rir: rir === null ? undefined : diferencia('rir', rir, previa?.rir),
+          },
+        };
+      });
+      return { ficha, anterior, sugerencia, estancado, usandoSugerencia, filas, hecho: e.series.length > 0 && e.series.every((s) => s.hecha) };
+    });
+  }, [borrador, biblioteca, entrenos, fichaPorId, perfil]);
+
+  const activo = borrador ? Math.min(borrador.activo, Math.max(0, borrador.ejercicios.length - 1)) : 0;
+
+
+  return {
+    cargando: borrador === undefined || !biblioteca || !entrenos,
+    /** Guarda ya el borrador (antes de terminar o salir). */
+    guardarYa: async () => { pendiente.current = null; if (borrador) await guardarBorrador(borrador); },
+    /** Para descartar: que no se vuelva a guardar al salir. */
+    olvidar: () => { pendiente.current = null; },
+    borrador,
+    vista,
+    activo,
+    pesoCorporal,
+    pantallaEncendida: perfil.pantalla_encendida,
+    cronometro: borrador ? Math.floor((ahora - borrador.inicio) / 1000) : 0,
+    descanso: { restante, terminado: descansoTerminado },
+
+    irA: (i: number) => cambiar((b) => ({ ...b, activo: i })),
+    escribir: (serie: number, campo: keyof ValoresSerie, valor: string) => {
+      prepararAudio();
+      cambiar((b) => {
+        const e = b.ejercicios[idx(b)];
+        const s = e.series[serie];
+        s[campo] = valor;
+        const llena = s.kg !== '' && s.reps !== '' && (s.drop || s.rir !== '');
+        const recienHecha = llena && !s.hecha && (campo === 'rir' || s.drop);
+        s.hecha = llena;
+        if (recienHecha) {
+          const segundos = fichaPorId.get(e.ejercicio_id)?.descanso_seg ?? perfil.descanso_seg;
+          b.fin_descanso = Date.now() + segundos * 1000;
+        }
+        return b;
+      });
+    },
+    añadirSerie: (drop: boolean) => cambiar((b) => {
+      const series = b.ejercicios[idx(b)].series;
+      const ultima = [...series].reverse().find((s) => !s.drop);
+      series.push({ kg: drop ? '' : ultima?.kg ?? '', reps: '', rir: '', drop, hecha: false });
+      return b;
+    }),
+    quitarSerie: (serie: number) => cambiar((b) => { b.ejercicios[idx(b)].series.splice(serie, 1); return b; }),
+    convertirEnDrop: (serie: number) => cambiar((b) => {
+      const s = b.ejercicios[idx(b)].series[serie];
+      if (serie > 0) { s.drop = true; s.rir = ''; }
+      return b;
+    }),
+    duplicarSerie: (serie: number) => cambiar((b) => {
+      const s = b.ejercicios[idx(b)].series[serie];
+      b.ejercicios[idx(b)].series.splice(serie + 1, 0, { ...s, hecha: false });
+      return b;
+    }),
+    alternarSugerencia: () => cambiar((b) => {
+      const id = b.ejercicios[idx(b)].ejercicio_id;
+      b.usarSugerencia = { ...b.usarSugerencia, [id]: !b.usarSugerencia[id] };
+      return b;
+    }),
+    añadirEjercicio: (ejercicioId: string) => cambiar((b) => {
+      b.ejercicios.push({ ejercicio_id: ejercicioId, series: [{ kg: '', reps: '', rir: '', drop: false, hecha: false }] });
+      b.activo = b.ejercicios.length - 1;
+      return b;
+    }),
+    cambiarEjercicio: (ejercicioId: string) => cambiar((b) => { b.ejercicios[idx(b)].ejercicio_id = ejercicioId; return b; }),
+    quitarEjercicio: () => cambiar((b) => { b.ejercicios.splice(idx(b), 1); b.activo = Math.max(0, idx(b) - 1); return b; }),
+    restarDescanso: () => cambiar((b) => ({ ...b, fin_descanso: b.fin_descanso ? Math.max(Date.now(), b.fin_descanso - 15000) : null })),
+    sumarDescanso: () => cambiar((b) => ({ ...b, fin_descanso: Math.max(Date.now(), b.fin_descanso ?? Date.now()) + 15000 })),
+    saltarDescanso: () => cambiar((b) => ({ ...b, fin_descanso: null })),
+  };
+}
