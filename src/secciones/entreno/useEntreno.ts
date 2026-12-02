@@ -4,7 +4,7 @@ import {
   type Diferencia, type SugerenciaEjercicio, type UltimaVez,
 } from '../../dominio/index.ts';
 import { useBiblioteca, useBorrador, useEjerciciosFilas, useEntrenos, usePerfil, usePesos, type Borrador, type EjercicioFila } from '../../datos/index.ts';
-import { guardarBorrador } from './acciones.ts';
+import { guardarBorrador, seriesIniciales } from './acciones.ts';
 import { pitar, prepararAudio } from './usePitido.ts';
 import type { ValoresSerie } from '../../ui/index.ts';
 
@@ -171,9 +171,12 @@ export function useEntreno() {
       b.usarSugerencia = { ...b.usarSugerencia, [id]: !b.usarSugerencia[id] };
       return b;
     }),
-    añadirEjercicio: (ejercicioId: string) => cambiar((b) => {
-      b.ejercicios.push({ ejercicio_id: ejercicioId, series: [{ kg: '', reps: '', rir: '', drop: false, hecha: false }] });
-      b.activo = b.ejercicios.length - 1;
+    /** Añade uno o varios ejercicios al final, en el orden elegido, y salta al primero de ellos. */
+    añadirEjercicios: (ids: string[]) => cambiar((b) => {
+      if (!ids.length) return b;
+      const primero = b.ejercicios.length;
+      for (const id of ids) b.ejercicios.push({ ejercicio_id: id, series: seriesIniciales(entrenos ?? [], id) });
+      b.activo = primero;
       return b;
     }),
     cambiarEjercicio: (ejercicioId: string) => cambiar((b) => { b.ejercicios[idx(b)].ejercicio_id = ejercicioId; return b; }),

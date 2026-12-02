@@ -9,30 +9,34 @@ import { db, guardar, nuevoId, pedirSincronizacion, type Borrador } from '../../
 type SerieBorrador = Borrador['ejercicios'][number]['series'][number];
 const vacia = (): SerieBorrador => ({ kg: '', reps: '', rir: '', drop: false, hecha: false });
 
-/** Cada ejercicio empieza con tantas series como hiciste la última vez (3 si es la primera). */
-function seriesIniciales(entrenos: Entreno[], ejercicioId: string): SerieBorrador[] {
+/**
+ * Series con las que empieza cada ejercicio: las fijadas en la rutina; si no hay,
+ * las de la última vez; si es la primera vez, 3.
+ */
+export function seriesIniciales(entrenos: Entreno[], ejercicioId: string, planificadas?: number | null): SerieBorrador[] {
   const anterior = ultimaVez(entrenos, ejercicioId);
-  const n = anterior ? anterior.series.filter((s) => !s.esDropset).length : 3;
+  const n = planificadas ?? (anterior ? anterior.series.filter((s) => !s.esDropset).length : 3);
   return Array.from({ length: Math.max(1, n) }, vacia);
 }
 
 export async function iniciarEntreno(rutinaId: string | null, entrenos: Entreno[]): Promise<void> {
   const existente = await db.borrador.get('actual');
   if (existente) return; // ya hay uno en curso: se continúa
-  let nombre = 'Entreno libre', codigo = '', ejercicios: string[] = [];
+  let nombre = 'Entreno libre', codigo = '';
+  let lineas: { ejercicio_id: string; series?: number | null }[] = [];
   if (rutinaId) {
     const rutina = await db.rutinas.get(rutinaId);
     if (rutina) {
       nombre = rutina.nombre;
       codigo = rutina.codigo;
-      ejercicios = (await db.rutina_ejercicios.where('rutina_id').equals(rutinaId).toArray())
-        .filter((l) => !l.borrado).sort((a, b) => a.orden - b.orden).map((l) => l.ejercicio_id);
+      lineas = (await db.rutina_ejercicios.where('rutina_id').equals(rutinaId).toArray())
+        .filter((l) => !l.borrado).sort((a, b) => a.orden - b.orden);
     }
   }
   await db.borrador.put({
     clave: 'actual', id: nuevoId(), rutina_id: rutinaId, nombre, codigo,
     inicio: Date.now(), activo: 0, usarSugerencia: {}, fin_descanso: null,
-    ejercicios: ejercicios.map((ejercicio_id) => ({ ejercicio_id, series: seriesIniciales(entrenos, ejercicio_id) })),
+    ejercicios: lineas.map((l) => ({ ejercicio_id: l.ejercicio_id, series: seriesIniciales(entrenos, l.ejercicio_id, l.series) })),
   });
 }
 
