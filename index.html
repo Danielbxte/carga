@@ -8,22 +8,27 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Carga" />
     <link rel="apple-touch-icon" href="/carga/apple-touch-icon.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-1179x2556.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-1290x2796.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-1170x2532.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-1125x2436.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/carga/arranque-828x1792.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-1242x2688.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/carga/arranque-750x1334.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-negro-1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-negro-1290x2796.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-negro-1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-negro-1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/carga/arranque-negro-828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/carga/arranque-negro-1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/carga/arranque-negro-750x1334.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,800&family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" />
     <title>Carga</title>
     <style>
-      /* Pantalla de arranque: negro con la C; la app la desvanece al estar lista */
-      #arranque { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; align-items: center; justify-content: center; transition: opacity 450ms cubic-bezier(.2,.8,.2,1); }
-      #arranque img { width: 30vw; max-width: 160px; height: auto; animation: arranque-entra 700ms cubic-bezier(.2,.8,.2,1) both; }
-      @keyframes arranque-entra { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+      /* Pantalla de arranque: negro; el logo aparece con un «pop», al estar la app lista hace otro «pop» hacia fuera
+         y el negro se desvanece dejando ver la app. */
+      #arranque { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; align-items: center; justify-content: center; transition: opacity 420ms cubic-bezier(.2,.8,.2,1); }
+      #arranque img { width: 30vw; max-width: 160px; height: auto; transform: scale(0); opacity: 0; animation: arranque-entra 560ms cubic-bezier(.34,1.56,.64,1) 120ms both; }
+      #arranque.sale img { animation: arranque-sale 380ms cubic-bezier(.36,0,.66,-.56) both; }
+      #arranque.sale { opacity: 0; transition-delay: 260ms; }
+      @keyframes arranque-entra { 0% { opacity: 0; transform: scale(0); } 55% { opacity: 1; transform: scale(1.12); } 75% { transform: scale(.96); } 100% { opacity: 1; transform: scale(1); } }
+      @keyframes arranque-sale { 0% { opacity: 1; transform: scale(1); } 35% { opacity: 1; transform: scale(1.14); } 100% { opacity: 0; transform: scale(0); } }
+      @media (prefers-reduced-motion: reduce) { #arranque img, #arranque.sale img { animation: none; opacity: 1; transform: none; } }
     </style>
   </head>
   <body>
