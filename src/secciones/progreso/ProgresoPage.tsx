@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Boton, Cabecera, Dialogo, FilaMusculo, Grafica, Radar, Segmentado, Titulo } from '../../ui/index.ts';
+import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo } from '../../ui/index.ts';
 import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
 import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
 import { borrarPeso, guardarPeso } from './acciones.ts';
@@ -35,7 +35,12 @@ function Musculos() {
   const [editando, setEditando] = useState(false);
   const volumen = useMemo(() => (biblioteca && entrenos ? volumenPorMusculo(entrenos, biblioteca, bloquesDe7Dias(hoyLocal(), 1)[0]) : new Map()), [biblioteca, entrenos]);
   const filas = musculos.map((m) => ({ m, series: volumen.get(m.id)?.series ?? 0, objetivo: objetivoDe(m.id, perfil.objetivo_series, personalizados) }));
-  const elegidos = perfil.musculos_radar;
+  const ocultos = new Set(perfil.musculos_ocultos ?? []);
+  const [verOcultos, setVerOcultos] = useState(false);
+  const elegidos = perfil.musculos_radar.filter((id) => !ocultos.has(id));
+  const ocultar = (id: number, oculto: boolean) => void cambiarPerfil(perfil, {
+    musculos_ocultos: oculto ? [...ocultos, id] : [...ocultos].filter((x) => x !== id),
+  });
   const alternar = (id: number) => void cambiarPerfil(perfil, { musculos_radar: elegidos.includes(id) ? elegidos.filter((x) => x !== id) : [...elegidos, id] });
 
   return (
@@ -46,7 +51,7 @@ function Musculos() {
       </div>
       {editando ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {musculos.map((m) => {
+          {musculos.filter((m) => !ocultos.has(m.id)).map((m) => {
             const on = elegidos.includes(m.id);
             return <Boton key={m.id} variante={on ? 'acento' : 'contorno'} aria-pressed={on} style={{ minHeight: 36, padding: '0 10px', fontSize: 12 }} onClick={() => alternar(m.id)}>{on ? '✓ ' : ''}{m.nombre.toUpperCase()}</Boton>;
           })}
@@ -54,11 +59,32 @@ function Musculos() {
       ) : (
         <Radar puntos={elegidos.map((id) => filas.find((f) => f.m.id === id)).filter((f) => f !== undefined).map((f) => ({ nombre: f.m.nombre, series: f.series, objetivo: f.objetivo }))} />
       )}
+      <span className="c-label">MANTÉN PULSADO Y DESLIZA A LA DERECHA PARA OCULTAR</span>
       <div>
-        {[...filas].sort((a, b) => (b.objetivo ? b.series / b.objetivo : 0) - (a.objetivo ? a.series / a.objetivo : 0)).map((f) => (
-          <FilaMusculo key={f.m.id} nombre={f.m.nombre} series={f.series} objetivo={f.objetivo} a={`/progreso/musculo/${f.m.id}`} />
+        {[...filas].filter((f) => !ocultos.has(f.m.id)).sort((a, b) => (b.objetivo ? b.series / b.objetivo : 0) - (a.objetivo ? a.series / a.objetivo : 0)).map((f) => (
+          <FilaDeslizable key={f.m.id} accion="OCULTAR" alAccion={() => ocultar(f.m.id, true)}>
+            <FilaMusculo nombre={f.m.nombre} series={f.series} objetivo={f.objetivo} a={`/progreso/musculo/${f.m.id}`} />
+          </FilaDeslizable>
         ))}
       </div>
+      {ocultos.size ? (
+        <section>
+          <button type="button" aria-expanded={verOcultos} onClick={() => setVerOcultos(!verOcultos)} className="c-row"
+            style={{ width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)' }}>
+            <span className="c-label" style={{ color: 'var(--ink)' }}>OCULTOS ({ocultos.size})</span><span className="c-row__meta">{verOcultos ? '−' : '+'}</span>
+          </button>
+          {verOcultos ? (
+            <>
+              <span className="c-label" style={{ display: 'block', padding: '8px 0' }}>MANTÉN PULSADO Y DESLIZA A LA DERECHA PARA MOSTRAR</span>
+              {filas.filter((f) => ocultos.has(f.m.id)).map((f) => (
+                <FilaDeslizable key={f.m.id} accion="MOSTRAR" alAccion={() => ocultar(f.m.id, false)}>
+                  <div style={{ opacity: 0.55 }}><FilaMusculo nombre={f.m.nombre} series={f.series} objetivo={f.objetivo} a={`/progreso/musculo/${f.m.id}`} /></div>
+                </FilaDeslizable>
+              ))}
+            </>
+          ) : null}
+        </section>
+      ) : null}
     </>
   );
 }

@@ -77,7 +77,7 @@ export function MusculoPage() {
 
   return (
     <div className="pantalla">
-      <Cabecera izquierda="PROGRESO" volverA="/progreso" derecha={`OBJETIVO ${objetivo} SERIES`}>
+      <Cabecera izquierda="PROGRESO" volverA="/progreso" derecha={`${(perfil.musculos_ocultos ?? []).includes(id) ? 'OCULTO · ' : ''}OBJETIVO ${objetivo} SERIES`}>
         <Titulo>{musculo.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
           <Dato valor={datos.rm !== null ? formatear(Math.round(datos.rm)) : '—'} etiqueta="1RM MEDIO" tono="cabecera" tamaño={26} />
