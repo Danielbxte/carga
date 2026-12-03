@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { Cabecera, Dato, Grafica, Segmentado, Titulo } from '../../ui/index.ts';
+import { AvisoOrientativo, Cabecera, Dato, Grafica, Info, Segmentado, Titulo } from '../../ui/index.ts';
 import {
-  bloquesDe7Dias, cambioPorcentual, contribucion, diasEntre, formatear, hoyLocal, objetivoDe, redondear,
-  rmMedioPorMusculo, seriesPorSeccion, volumenPorMusculo,
+  bloquesDe7Dias, cambioPorcentual, contribucion, diasEntre, formatear, hoyLocal, objetivoDe, progresoMedioPorBloque, redondear,
+  seriesPorSeccion, volumenPorMusculo,
 } from '../../dominio/index.ts';
 import { useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, useSecciones } from '../../datos/index.ts';
 
-type Metrica = 'rm' | 'series' | 'reps' | 'ton';
-type Rango = '3m' | '6m' | '1a' | 'todo';
-const BLOQUES: Record<Exclude<Rango, 'todo'>, number> = { '3m': 13, '6m': 26, '1a': 52 };
+type Metrica = 'prog' | 'series' | 'reps' | 'ton';
+type Rango = '1m' | '3m' | '6m' | '1a' | 'todo';
+const BLOQUES: Record<Exclude<Rango, 'todo'>, number> = { '1m': 5, '3m': 13, '6m': 26, '1a': 52 };
 const NOTA: Record<Metrica, string> = {
-  rm: 'MEJOR 1RM DE CADA EJERCICIO, INDIRECTOS × FACTOR',
+  prog: 'PROGRESO MEDIO',
   series: 'DIRECTAS + INDIRECTAS × FACTOR',
   reps: 'REPETICIONES REPARTIDAS POR CONTRIBUCIÓN',
   ton: 'KG × REPS × CONTRIBUCIÓN',
@@ -29,7 +29,7 @@ export function MusculoPage() {
   const fichas = useEjerciciosFilas();
   const perfil = usePerfil();
   const personalizados = useObjetivosPersonalizados();
-  const [metrica, setMetrica] = useState<Metrica>('rm');
+  const [metrica, setMetrica] = useState<Metrica>('series');
   const [rango, setRango] = useState<Rango>('3m');
   const [verSecciones, setVerSecciones] = useState(false);
 
@@ -39,15 +39,22 @@ export function MusculoPage() {
     const completos = entrenos.filter((e) => e.tipo === 'completo');
     const primera = completos[0]?.fecha;
     const n = rango === 'todo' ? Math.max(2, primera ? Math.ceil((diasEntre(primera, hoy) + 1) / 7) : 2) : BLOQUES[rango];
-    const bloques = bloquesDe7Dias(hoy, n);
-    const semana = bloques.at(-1)!;
-    const valores = bloques.map((b) => {
-      if (metrica === 'rm') return rmMedioPorMusculo(completos, biblioteca, b).get(id) ?? 0;
+    const todos = bloquesDe7Dias(hoy, n);
+    const semana = todos.at(-1)!;
+    const progreso = progresoMedioPorBloque(completos, biblioteca, id, todos);
+    const crudos = todos.map((b, i) => {
+      if (metrica === 'prog') return progreso[i];
       const v = volumenPorMusculo(completos, biblioteca, b).get(id);
       return metrica === 'series' ? v?.series ?? 0 : metrica === 'reps' ? v?.reps ?? 0 : v?.tonelaje ?? 0;
     });
+    // Las semanas de antes de tu primer entreno (o sin datos aún) no se dibujan
+    let inicio = todos.findIndex((b) => !!primera && b.hasta >= primera);
+    if (inicio < 0) inicio = todos.length - 1;
+    if (metrica === 'prog') { const k = crudos.findIndex((v) => v !== null); inicio = k < 0 ? todos.length - 1 : Math.max(inicio, k); }
+    const bloques = todos.slice(inicio);
+    const valores = crudos.slice(inicio).map((v) => v ?? 0);
     const volumen = volumenPorMusculo(completos, biblioteca, semana).get(id) ?? { series: 0, reps: 0, tonelaje: 0 };
-    const rm = rmMedioPorMusculo(completos, biblioteca, semana).get(id) ?? null;
+    const progresoActual = progreso.at(-1) ?? null;
     const porSeccion = seriesPorSeccion(completos, biblioteca, semana);
     // Qué le ha sumado cada ejercicio esta semana
     const aportes = new Map<string, { factor: number; series: number }>();
@@ -62,7 +69,7 @@ export function MusculoPage() {
         aportes.set(h.ejercicioId, a);
       }
     }
-    return { bloques, valores, volumen, rm, porSeccion, aportes: [...aportes].sort((a, b) => b[1].series - a[1].series) };
+    return { bloques, valores, volumen, progresoActual, porSeccion, aportes: [...aportes].sort((a, b) => b[1].series - a[1].series) };
   }, [biblioteca, entrenos, id, metrica, rango, hoy]);
 
   const musculo = musculos.find((m) => m.id === id);
@@ -72,7 +79,7 @@ export function MusculoPage() {
   const objetivo = objetivoDe(id, perfil.objetivo_series, personalizados);
   const suyas = secciones.filter((s) => s.musculo_id === id).sort((a, b) => a.orden - b.orden);
   const conDatos = datos.valores.filter((v) => v > 0);
-  const cambio = conDatos.length > 1 ? cambioPorcentual(conDatos.at(-1)!, conDatos[0]) : null;
+  const cambio = metrica === 'prog' ? datos.progresoActual : conDatos.length > 1 ? cambioPorcentual(conDatos.at(-1)!, conDatos[0]) : null;
   const nombreDe = (ejercicioId: string) => fichas.find((f) => f.id === ejercicioId)?.nombre ?? 'Ejercicio';
 
   return (
@@ -80,7 +87,7 @@ export function MusculoPage() {
       <Cabecera izquierda="PROGRESO" volverA="/progreso" derecha={`${(perfil.musculos_ocultos ?? []).includes(id) ? 'OCULTO · ' : ''}OBJETIVO ${objetivo} SERIES`}>
         <Titulo>{musculo.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-          <Dato valor={datos.rm !== null ? formatear(Math.round(datos.rm)) : '—'} etiqueta="1RM MEDIO" tono="cabecera" tamaño={26} />
+          <Dato valor={datos.progresoActual !== null ? `${datos.progresoActual > 0 ? '+' : datos.progresoActual < 0 ? '−' : ''}${formatear(Math.abs(datos.progresoActual))} %` : '—'} etiqueta="PROGRESO" tono="cabecera" tamaño={26} />
           <Dato valor={formatear(datos.volumen.series)} etiqueta="SERIES" tono="cabecera" tamaño={26} />
           <Dato valor={formatear(Math.round(datos.volumen.reps))} etiqueta="REPS" tono="cabecera" tamaño={26} />
           <Dato valor={toneladas(datos.volumen.tonelaje)} etiqueta="TONELAJE" tono="cabecera" tamaño={26} />
@@ -88,15 +95,24 @@ export function MusculoPage() {
       </Cabecera>
 
       <div className="pantalla__contenido">
-        <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM MEDIO' }, { valor: 'series', texto: 'SERIES' }, { valor: 'reps', texto: 'REPS' }, { valor: 'ton', texto: 'TONELAJE' }]} />
+        <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'series', texto: 'SERIES' }, { valor: 'reps', texto: 'REPS' }, { valor: 'ton', texto: 'TONELAJE' }, { valor: 'prog', texto: 'PROGRESO' }]} />
         <div className="cabecera__fila">
-          <span className="c-label">{NOTA[metrica]}</span>
-          {cambio !== null ? <span className={`c-label ${cambio > 0 ? 'c-up' : cambio < 0 ? 'c-down' : ''}`}>{cambio > 0 ? '+' : cambio < 0 ? '−' : ''}{Math.abs(cambio)} %</span> : null}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="c-label">{NOTA[metrica]}</span>
+            {metrica === 'prog' ? (
+              <Info titulo="Progreso medio">
+                <AvisoOrientativo />
+                <p style={{ margin: 0 }}>Para cada ejercicio que trabaja este músculo se mira cuánto ha cambiado su <b>1RM estimado</b> desde la primera sesión del periodo, y se hace la media. Los ejercicios en los que el músculo trabaja de forma indirecta pesan menos.</p>
+                <p style={{ margin: 0 }}>Como cada ejercicio se compara solo consigo mismo, no importa que unos muevan más kilos que otros. Solo cuentan los ejercicios con al menos dos sesiones en el periodo.</p>
+              </Info>
+            ) : null}
+          </span>
+          {cambio !== null ? <span className={`c-label ${cambio > 0 ? 'c-up' : cambio < 0 ? 'c-down' : ''}`}>{cambio > 0 ? '+' : cambio < 0 ? '−' : ''}{formatear(Math.abs(cambio))} %</span> : null}
         </div>
-        <Grafica valores={datos.valores} objetivo={metrica === 'series' ? objetivo : undefined} decimales={metrica === 'rm' || metrica === 'series' ? 1 : 0}
+        <Grafica valores={datos.valores} objetivo={metrica === 'series' ? objetivo : undefined} decimales={metrica === 'prog' || metrica === 'series' ? 1 : 0}
           etiquetas={[corta.format(new Date(datos.bloques[0].hasta + 'T12:00')).toUpperCase(), 'HOY']} descripcion={`${musculo.nombre}: evolución semanal`} />
-        <Segmentado etiqueta="Periodo" valor={rango} alCambiar={setRango} opciones={[{ valor: '3m', texto: '3 M' }, { valor: '6m', texto: '6 M' }, { valor: '1a', texto: '1 AÑO' }, { valor: 'todo', texto: 'TODO' }]} />
-        <span className="c-label">CADA PUNTO SON 7 DÍAS; EL ÚLTIMO INCLUYE HOY.</span>
+        <Segmentado etiqueta="Periodo" valor={rango} alCambiar={setRango} opciones={[{ valor: '1m', texto: '1 M' }, { valor: '3m', texto: '3 M' }, { valor: '6m', texto: '6 M' }, { valor: '1a', texto: '1 AÑO' }, { valor: 'todo', texto: 'TODO' }]} />
+        <span className="c-label">{metrica === 'prog' ? 'CAMBIO ACUMULADO DESDE EL INICIO DEL PERIODO, SEMANA A SEMANA.' : 'CADA PUNTO SON 7 DÍAS; EL ÚLTIMO INCLUYE HOY.'}</span>
 
         {suyas.length > 0 ? (
           <section>

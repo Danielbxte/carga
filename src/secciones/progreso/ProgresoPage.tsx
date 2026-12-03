@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo, useRecordado } from '../../ui/index.ts';
+import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo, useRecordado, Info, AvisoOrientativo } from '../../ui/index.ts';
 import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
 import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
 import { borrarPeso, guardarPeso } from './acciones.ts';
@@ -113,9 +113,6 @@ function Ejercicios() {
   }, [lista, texto]);
 
   if (lista.length === 0) return <span className="c-empty__text">Cuando termines tu primer entrenamiento, aquí verás el 1RM estimado de cada ejercicio.</span>;
-  const actual = filtrada.find((x) => x.id === elegido) ?? lista.find((x) => x.id === elegido) ?? filtrada[0] ?? lista[0];
-  const valores = actual.sesiones.map((s) => (metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
-  const cambio = cambioPorcentual(valores.at(-1)!, valores[0]);
 
   return (
     <>
@@ -123,32 +120,46 @@ function Ejercicios() {
         <input className="c-field" type="search" placeholder="Buscar ejercicio: press, bench, pecho…" value={texto} onChange={(e) => setTexto(e.target.value)}
           style={{ textAlign: 'left', padding: '0 12px', fontWeight: 400, fontSize: 16 }} />
       ) : null}
-      <span className="c-label">1RM ESTIMADO · TOCA UN EJERCICIO</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span className="c-label">1RM ESTIMADO</span>
+        <Info titulo="1RM estimado">
+          <AvisoOrientativo />
+          <p style={{ margin: 0 }}>Es el peso que en teoría podrías levantar una sola vez. Se calcula con tu mejor serie de cada sesión: <b>kg × (1 + (reps + RIR) / 30)</b>. Por eso las series sin RIR apuntado no cuentan.</p>
+          <p style={{ margin: 0 }}>El <b>porcentaje</b> es cuánto ha cambiado ese 1RM estimado entre la primera y la última de las sesiones que se muestran (hasta 12). Sirve para ver si un ejercicio progresa, no para compararlo con otros.</p>
+        </Info>
+        <span className="c-label">· TOCA UNO PARA VER SU GRÁFICA</span>
+      </span>
       <div>
         {filtrada.length === 0 ? <span className="c-empty__text">Nada con «{texto}».</span> : filtrada.map(({ id, nombre, sesiones }) => {
           const rms = sesiones.map((s) => s.mejorRm ?? 0);
           const d = cambioPorcentual(rms.at(-1)!, rms[0]);
+          const abierto = id === elegido;
+          const valores = sesiones.map((s) => (metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
+          const cambio = cambioPorcentual(valores.at(-1)!, valores[0]);
           return (
-            <button key={id} type="button" className="c-row" onClick={() => setElegido(id)} aria-pressed={id === actual.id}
-              style={{ width: '100%', border: 0, borderBottom: '1px solid var(--hairline)', background: id === actual.id ? 'var(--panel)' : 'transparent', textAlign: 'left', padding: '0 8px', font: 'inherit', fontSize: 17, fontWeight: 500 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
-              <span style={{ display: 'flex', gap: 10 }}>
-                <span className="c-row__meta">{formatear(Math.round(rms.at(-1)! * 10) / 10)} KG</span>
-                <span className={`c-label ${d && d > 0 ? 'c-up' : d && d < 0 ? 'c-down' : ''}`}>{d === null ? '' : `${signo(d)} %`}</span>
-              </span>
-            </button>
+            <div key={id} style={{ borderBottom: '1px solid var(--hairline)' }}>
+              <button type="button" className="c-row" onClick={() => setElegido(abierto ? null : id)} aria-expanded={abierto}
+                style={{ width: '100%', border: 0, borderBottom: 0, background: abierto ? 'var(--panel)' : 'transparent', textAlign: 'left', padding: '0 8px', font: 'inherit', fontSize: 16, fontWeight: 500, gap: 10 }}>
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
+                <span style={{ display: 'flex', gap: 8, flex: 'none', whiteSpace: 'nowrap', alignItems: 'baseline' }}>
+                  <span style={{ font: '400 12px var(--font-mono)', color: 'var(--text)' }}>{formatear(Math.round(rms.at(-1)! * 10) / 10)} KG</span>
+                  <span className={d && d > 0 ? 'c-up' : d && d < 0 ? 'c-down' : ''} style={{ font: '400 11px var(--font-mono)', minWidth: 52, textAlign: 'right' }}>{d === null ? '' : `${signo(d)} %`}</span>
+                </span>
+              </button>
+              {abierto ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 0 14px', animation: 'c-sheet-in var(--dur-enter) var(--ease-ios) both' }}>
+                  <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'CARGA MÁX.' }, { valor: 'ton', texto: 'TONELAJE' }]} />
+                  <div className="cabecera__fila">
+                    <span style={{ fontSize: 28, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
+                    <span className={`c-label ${cambio && cambio > 0 ? 'c-up' : cambio && cambio < 0 ? 'c-down' : ''}`}>{cambio === null ? '' : `${signo(cambio)} % EN ${valores.length} SESIONES`}</span>
+                  </div>
+                  <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(sesiones[0].fecha), mes(sesiones.at(-1)!.fecha)]} descripcion={`${nombre}: evolución de las últimas sesiones`} />
+                </div>
+              ) : null}
+            </div>
           );
         })}
       </div>
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--hairline)', paddingTop: 12 }}>
-        <div className="cabecera__fila"><h2 className="subtitulo">{actual.nombre}</h2><span className="c-label">ÚLTIMAS {actual.sesiones.length} SESIONES</span></div>
-        <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'CARGA MÁX.' }, { valor: 'ton', texto: 'TONELAJE' }]} />
-        <div className="cabecera__fila">
-          <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
-          <span className={`c-label ${cambio && cambio > 0 ? 'c-up' : cambio && cambio < 0 ? 'c-down' : ''}`}>{cambio === null ? '' : `${signo(cambio)} % EN ${valores.length} SESIONES`}</span>
-        </div>
-        <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(actual.sesiones[0].fecha), mes(actual.sesiones.at(-1)!.fecha)]} descripcion={`${actual.nombre}: evolución de las últimas sesiones`} />
-      </section>
     </>
   );
 }
