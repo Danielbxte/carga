@@ -1,16 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Rutina } from '../../datos/index.ts';
+import { db, type Predefinida, type Rutina } from '../../datos/index.ts';
 
 /** Hoja para elegir qué entreno empezar: tus rutinas o uno libre. */
 interface Props {
   abierta: boolean;
   rutinas: Rutina[];
   alElegir: (rutinaId: string | null) => void;
+  /** Vacío si están ocultas en ajustes. */
+  predefinidas: Predefinida[];
+  alElegirPredefinida: (p: Predefinida) => void;
   alCrear: () => void;
   alCerrar: () => void;
 }
 
-export function ElegirRutina({ abierta, rutinas, alElegir, alCrear, alCerrar }: Props) {
+export function ElegirRutina({ abierta, rutinas, alElegir, predefinidas, alElegirPredefinida, alCrear, alCerrar }: Props) {
   const cuentas = useLiveQuery(async () => {
     const m = new Map<string, number>();
     for (const l of await db.rutina_ejercicios.toArray()) if (!l.borrado) m.set(l.rutina_id, (m.get(l.rutina_id) ?? 0) + 1);
@@ -33,6 +36,17 @@ export function ElegirRutina({ abierta, rutinas, alElegir, alCrear, alCerrar }: 
               </button>
             );
           })}
+          {predefinidas.length ? (
+            <>
+              <span className="c-label" style={{ display: 'block', padding: '14px 0 4px' }}>PREDEFINIDAS</span>
+              {predefinidas.map((p) => (
+                <button key={p.id} type="button" className="c-action" onClick={() => alElegirPredefinida(p)}>
+                  {p.nombre}<span className="c-label">{p.ejercicios.length} EJERCICIOS →</span>
+                </button>
+              ))}
+              <span style={{ display: 'block', height: 10 }} />
+            </>
+          ) : null}
           <button type="button" className="c-action" onClick={() => alElegir(null)}>
             Entrenamiento libre<span className="c-label">AÑADES SOBRE LA MARCHA →</span>
           </button>
