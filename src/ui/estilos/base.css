@@ -69,3 +69,10 @@ html:has(.capa), body:has(.capa) { overflow: hidden; overscroll-behavior: none; 
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, [contenteditable], [data-seleccionable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 a, img { -webkit-touch-callout: none; -webkit-user-drag: none; }
+
+/* Fondo común de las cuatro pestañas: el mismo degradado, con la misma altura, en todas,
+   para que al deslizar de una a otra el fondo no cambie. Cada cabecera queda transparente encima. */
+.carril__pagina > .pantalla {
+  background: linear-gradient(180deg, var(--haze) 0%, var(--accent) 45%, var(--ground) 100%) top / 100% calc(env(safe-area-inset-top) + 210px) no-repeat, var(--ground);
+}
+.carril__pagina .cabecera { background: none; }
