@@ -17,7 +17,7 @@ export default defineConfig({
         lang: 'es',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#0a0a0b',
+        background_color: '#000000',
         theme_color: '#0a0a0b',
         start_url: '/carga/',
         scope: '/carga/',
@@ -30,6 +30,7 @@ export default defineConfig({
       workbox: {
         // Todo lo de la app funciona sin conexión; las peticiones a Supabase no se guardan en caché.
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        globIgnores: ['**/arranque-*.png'],
         navigateFallback: '/carga/index.html',
       },
     }),
