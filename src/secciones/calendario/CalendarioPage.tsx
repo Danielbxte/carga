@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Boton, Cabecera, Dato } from '../../ui/index.ts';
+import { Boton, Cabecera, Dato, useRecordado } from '../../ui/index.ts';
 import { formatearDuracion, hoyLocal, resumirEntreno } from '../../dominio/index.ts';
 import { useBiblioteca, useEntrenos, useEntrenosFilas, useRutinas, type EntrenoFila } from '../../datos/index.ts';
 import { marcarParcial, quitarParcial } from './acciones.ts';
@@ -13,9 +13,9 @@ const clave = (a: number, m: number, d: number) => `${a}-${p2(m + 1)}-${p2(d)}`;
 /** Calendario: mes con lo que entrenaste, detalle del día elegido y constancia del año. */
 export function CalendarioPage() {
   const hoy = hoyLocal();
-  const [año, setAño] = useState(Number(hoy.slice(0, 4)));
-  const [mes, setMes] = useState(Number(hoy.slice(5, 7)) - 1);
-  const [elegido, setElegido] = useState(hoy);
+  const [año, setAño] = useRecordado('calendario.año', Number(hoy.slice(0, 4)));
+  const [mes, setMes] = useRecordado('calendario.mes', Number(hoy.slice(5, 7)) - 1);
+  const [elegido, setElegido] = useRecordado('calendario.elegido', hoy);
   const [anualAbierto, setAnualAbierto] = useState(false);
   const filas = useEntrenosFilas();
   const rutinas = useRutinas();
