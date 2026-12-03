@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo } from '../../ui/index.ts';
+import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo, useRecordado } from '../../ui/index.ts';
 import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
 import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
 import { borrarPeso, guardarPeso } from './acciones.ts';
@@ -12,7 +12,7 @@ const signo = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatear(Mat
 
 /** Progreso: músculos (radar y lista), ejercicios (1RM y gráfica) y peso corporal. */
 export function ProgresoPage() {
-  const [vista, setVista] = useState<Vista>('mus');
+  const [vista, setVista] = useRecordado<Vista>('progreso.vista', 'mus');
   return (
     <>
       <Cabecera izquierda="//// PROGRESO" derecha="ÚLTIMOS 7 DÍAS">
@@ -36,7 +36,7 @@ function Musculos() {
   const volumen = useMemo(() => (biblioteca && entrenos ? volumenPorMusculo(entrenos, biblioteca, bloquesDe7Dias(hoyLocal(), 1)[0]) : new Map()), [biblioteca, entrenos]);
   const filas = musculos.map((m) => ({ m, series: volumen.get(m.id)?.series ?? 0, objetivo: objetivoDe(m.id, perfil.objetivo_series, personalizados) }));
   const ocultos = new Set(perfil.musculos_ocultos ?? []);
-  const [verOcultos, setVerOcultos] = useState(false);
+  const [verOcultos, setVerOcultos] = useRecordado('progreso.verOcultos', false);
   const elegidos = perfil.musculos_radar.filter((id) => !ocultos.has(id));
   const ocultar = (id: number, oculto: boolean) => void cambiarPerfil(perfil, {
     musculos_ocultos: oculto ? [...ocultos, id] : [...ocultos].filter((x) => x !== id),
@@ -93,9 +93,9 @@ function Ejercicios() {
   const biblioteca = useBiblioteca();
   const entrenos = useEntrenos();
   const fichas = useEjerciciosFilas();
-  const [elegido, setElegido] = useState<string | null>(null);
-  const [metrica, setMetrica] = useState<MetricaEj>('rm');
-  const [texto, setTexto] = useState('');
+  const [elegido, setElegido] = useRecordado<string | null>('progreso.elegido', null);
+  const [metrica, setMetrica] = useRecordado<MetricaEj>('progreso.metrica', 'rm');
+  const [texto, setTexto] = useRecordado('progreso.textoEj', '');
 
   const lista = useMemo(() => {
     if (!biblioteca || !entrenos) return [];
@@ -163,7 +163,7 @@ function Peso() {
   const pesos = usePesos();
   const [texto, setTexto] = useState('');
   const [verProgreso, setVerProgreso] = useState(false);
-  const [periodo, setPeriodo] = useState<Periodo>('3m');
+  const [periodo, setPeriodo] = useRecordado<Periodo>('progreso.periodo', '3m');
   const [aBorrar, setABorrar] = useState<string | null>(null);
   const hoy = hoyLocal();
   const ultimo = pesos.at(-1);
