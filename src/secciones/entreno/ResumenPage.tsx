@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, type Intensidad } from '../../ui/index.ts';
+import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, transicionDeColor, type Intensidad } from '../../ui/index.ts';
 import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, ultimaVez } from '../../dominio/index.ts';
 import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, usePerfil } from '../../datos/index.ts';
 import { reabrirEntreno, valorarEntreno } from './acciones.ts';
-import { rutinaDesdeEntreno } from '../inicio/acciones.ts';
+import { actualizarRutina, cambiosDeRutina, lineasDeEntreno, pendientesDe, rutinaDesdeEntreno } from '../inicio/acciones.ts';
 
-const toneladas = (kg: number) => `${formatear(Math.round(kg / 100) / 10)} t`;
+const kilos = (kg: number) => `${new Intl.NumberFormat('es-ES').format(Math.round(kg))} kg`;
 
 /**
  * Resumen al terminar: cifras y variación, valoraciones (se recogen solas al responder),
@@ -27,6 +27,11 @@ export function ResumenPage() {
   const [nombreRutina, setNombreRutina] = useState('');
   const [guardada, setGuardada] = useState<{ id: string; nombre: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
+  // Rutina: cambios frente a la plantilla, lo que quedó sin hacer y la pregunta de si incluirlo
+  const [cambios, setCambios] = useState<string[]>([]);
+  const [actualizada, setActualizada] = useState(false);
+  const [pendientes, setPendientes] = useState<{ vacios: number; sinAnotar: number }>({ vacios: 0, sinAnotar: 0 });
+  const [preguntar, setPreguntar] = useState<'guardar' | 'actualizar' | null>(null);
 
   const fila = filas.find((f) => f.id === id);
   const datos = useMemo(() => {
@@ -44,6 +49,8 @@ export function ResumenPage() {
     // Series por músculo en este entrenamiento: directo (factor 1) o solo indirecto
     const series = new Map<number, number>();
     const directo = new Set<number>();
+    // Por músculo: qué ejercicios lo han trabajado, si directo o indirecto y cuántas series le cuentan
+    const aportes = new Map<number, { nombre: string; directo: boolean; series: number }[]>();
     for (const h of entreno.ejercicios) {
       const ej = biblioteca.get(h.ejercicioId);
       if (!ej) continue;
@@ -51,14 +58,28 @@ export function ResumenPage() {
       for (const [m, f] of contribucion(ej)) {
         series.set(m, (series.get(m) ?? 0) + n * f);
         if (f >= 1) directo.add(m);
+        const lista = aportes.get(m) ?? [];
+        const igual = lista.find((x) => x.nombre === ej.nombre && x.directo === f >= 1);
+        if (igual) igual.series += n * f; else lista.push({ nombre: ej.nombre, directo: f >= 1, series: n * f });
+        aportes.set(m, lista);
       }
     }
+    for (const lista of aportes.values()) lista.sort((x, y) => Number(y.directo) - Number(x.directo) || y.series - x.series);
     const ocultos = new Set(perfil.musculos_ocultos ?? []);
     const intensidad = new Map<number, Intensidad>([...series.keys()].filter((m) => !ocultos.has(m)).map((m) => [m, directo.has(m) ? 'fuerte' : 'suave']));
 
     const ejercicios = entreno.ejercicios.map((h) => ({ h, previa: ultimaVez(otros, h.ejercicioId) }));
-    return { entreno, resumen, anterior, series, intensidad, ejercicios };
+    return { entreno, resumen, anterior, series, intensidad, ejercicios, aportes };
   }, [biblioteca, entrenos, fila, filas, id, perfil]);
+
+  const rutinaId = fila?.rutina_id ?? null;
+  useEffect(() => {
+    if (!id) return;
+    let vivo = true;
+    void lineasDeEntreno(id).then((l) => { if (vivo) setPendientes(pendientesDe(l)); });
+    if (rutinaId && !guardada) void cambiosDeRutina(id, rutinaId).then((c) => { if (vivo) setCambios(c); });
+    return () => { vivo = false; };
+  }, [id, rutinaId, guardada]);
 
   if (!fila || !datos) return <div className="pantalla" aria-busy="true" />;
   const { resumen, anterior } = datos;
@@ -68,6 +89,21 @@ export function ResumenPage() {
 
   const valorar = (c: number | null, d: number | null) => { setCalidad(c); setDificultad(d); void valorarEntreno(fila.id, c, d); };
   const volver = async () => { await reabrirEntreno(fila.id); navegar('/entreno', { replace: true }); };
+  const guardarRutina = async (incluir: boolean) => {
+    setPreguntar(null); setGuardando(true);
+    try { const nombreFinal = nombreRutina.trim(); setGuardada({ id: await rutinaDesdeEntreno(fila.id, nombreFinal, incluir), nombre: nombreFinal }); }
+    finally { setGuardando(false); }
+  };
+  const actualizar = async (incluir: boolean) => {
+    if (!fila.rutina_id) return;
+    setPreguntar(null); setGuardando(true);
+    try { await actualizarRutina(fila.id, fila.rutina_id, incluir); setActualizada(true); }
+    finally { setGuardando(false); }
+  };
+  const textoPendientes = [
+    pendientes.vacios ? `${pendientes.vacios} ${pendientes.vacios === 1 ? 'ejercicio sin series hechas' : 'ejercicios sin series hechas'}` : '',
+    pendientes.sinAnotar ? `${pendientes.sinAnotar} ${pendientes.sinAnotar === 1 ? 'serie sin anotar' : 'series sin anotar'}` : '',
+  ].filter(Boolean).join(' y ');
 
   return (
     <div className="pantalla" onClick={() => setTocado(null)}>
@@ -77,13 +113,13 @@ export function ResumenPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
           <Dato valor={String(resumen.series)} etiqueta="SERIES" tono="cabecera" />
           <Dato valor={String(resumen.reps)} etiqueta="REPETICIONES" tono="cabecera" />
-          <Dato valor={toneladas(resumen.tonelaje)} etiqueta="VOLUMEN DE CARGA" tono="cabecera" />
+          <Dato valor={kilos(resumen.tonelaje)} etiqueta="TONELAJE" tono="cabecera" />
         </div>
       </Cabecera>
 
       <div className="pantalla__contenido">
         {cambio !== null ? (
-          <Dato valor={`${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${Math.abs(cambio)} %`} etiqueta="VOLUMEN FRENTE A LA ÚLTIMA VEZ" tono={cambio > 0 ? 'sube' : cambio < 0 ? 'baja' : 'normal'} />
+          <Dato valor={`${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${Math.abs(cambio)} %`} etiqueta="TONELAJE FRENTE A LA ÚLTIMA VEZ" tono={cambio > 0 ? 'sube' : cambio < 0 ? 'baja' : 'normal'} />
         ) : null}
 
         <Valoracion etiqueta="CALIDAD" pregunta="¿QUÉ TAL HA IDO?" valor={calidad} alResponder={(v) => valorar(v, dificultad)} />
@@ -93,9 +129,19 @@ export function ResumenPage() {
           <div className="cabecera__fila"><h2 className="subtitulo">Músculos trabajados</h2><span className="c-label">TOCA UNA ZONA</span></div>
           <MapaCuerpo intensidad={datos.intensidad} leyenda={['DIRECTO', 'INDIRECTO']} seleccionado={tocado} alTocar={(m) => setTocado(m === tocado ? null : m)} />
           {musculoTocado ? (
-            <div className="c-row" style={{ borderTop: '1px solid var(--hairline)' }} onClick={(e) => e.stopPropagation()}>
-              <span>{musculoTocado.nombre}</span>
-              <span className="c-row__meta">{datos.series.get(musculoTocado.id) ? `${formatear(Math.round(datos.series.get(musculoTocado.id)! * 100) / 100)} SERIES HOY` : 'SIN SERIES HOY'}</span>
+            <div onClick={(e) => e.stopPropagation()} style={{ borderTop: '1px solid var(--hairline)', animation: 'c-sheet-in var(--dur-enter) var(--ease-ios) both' }}>
+              <div className="c-row">
+                <span>{musculoTocado.nombre}</span>
+                <span className="c-row__meta">{datos.series.get(musculoTocado.id) ? `${formatear(Math.round(datos.series.get(musculoTocado.id)! * 100) / 100)} SERIES HOY` : 'SIN SERIES HOY'}</span>
+              </div>
+              {(datos.aportes.get(musculoTocado.id) ?? []).map((a, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, padding: '8px 0 8px 12px', borderBottom: '1px solid var(--hairline)' }}>
+                  <span style={{ font: '500 15px var(--font-display)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.nombre}</span>
+                  <span className="c-label" style={{ flex: 'none', color: a.directo ? 'var(--accent-light)' : undefined }}>
+                    {a.directo ? 'DIRECTO' : 'INDIRECTO'} · {formatear(Math.round(a.series * 100) / 100)} {a.series === 1 ? 'SERIE' : 'SERIES'}
+                  </span>
+                </div>
+              ))}
             </div>
           ) : null}
         </section>
@@ -150,16 +196,47 @@ export function ResumenPage() {
             <span className="c-label">GUARDAR COMO RUTINA · MISMOS EJERCICIOS Y SERIES</span>
             <input className="c-field" placeholder="Nombre de la rutina" value={nombreRutina} onChange={(e) => setNombreRutina(e.target.value)}
               style={{ textAlign: 'left', padding: '0 12px', fontWeight: 400 }} />
-            <Boton variante="contorno" disabled={guardando || !nombreRutina.trim()} onClick={async () => {
-              setGuardando(true);
-              try { const nombreFinal = nombreRutina.trim(); setGuardada({ id: await rutinaDesdeEntreno(fila.id, nombreFinal), nombre: nombreFinal }); }
-              finally { setGuardando(false); }
-            }}>Guardar como rutina</Boton>
+            <Boton variante="contorno" disabled={guardando || !nombreRutina.trim()}
+              onClick={() => (pendientes.vacios || pendientes.sinAnotar ? setPreguntar('guardar') : void guardarRutina(true))}>Guardar como rutina</Boton>
           </section>
         ) : null}
 
-        <Boton variante="principal" onClick={() => navegar('/', { replace: true })}>Ir al inicio</Boton>
+        {/* Entreno de una rutina con cambios: se puede actualizar la plantilla */}
+        {fila.rutina_id && !guardada && (cambios.length || actualizada) ? (
+          actualizada ? (
+            <div className="cabecera__fila" style={{ minHeight: 44, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }}>
+              <span className="c-label" style={{ color: 'var(--ink)' }}>✓ RUTINA ACTUALIZADA</span>
+              <button type="button" className="c-label" onClick={() => navegar(`/rutina/${fila.rutina_id}`)} style={{ background: 'none', border: 0, padding: '12px 0', color: 'var(--accent-light)', cursor: 'pointer' }}>VER RUTINA →</button>
+            </div>
+          ) : (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }} onClick={(e) => e.stopPropagation()}>
+              <span className="c-label">ACTUALIZAR RUTINA · HOY HA CAMBIADO</span>
+              <div>
+                {cambios.map((c, i) => (
+                  <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--hairline)', font: '500 15px var(--font-display)', color: c.startsWith('+') ? 'var(--accent-light)' : c.startsWith('−') ? 'var(--drop)' : 'var(--text)' }}>{c}</div>
+                ))}
+              </div>
+              <Boton variante="contorno" disabled={guardando}
+                onClick={() => (pendientes.vacios || pendientes.sinAnotar ? setPreguntar('actualizar') : void actualizar(true))}>Actualizar rutina</Boton>
+            </section>
+          )
+        ) : null}
+
+        <Boton variante="principal" onClick={(e) => { const el = e.currentTarget; transicionDeColor(el, () => navegar('/', { replace: true })); }}>Ir al inicio</Boton>
       </div>
+
+      {preguntar ? (
+        <div className="capa capa--centro c-scrim" onClick={() => setPreguntar(null)}>
+          <div className="c-dialog" role="alertdialog" aria-label="¿Incluir lo que no hiciste?" onClick={(e) => e.stopPropagation()}>
+            <span className="c-empty__title" style={{ fontSize: 28 }}>¿Lo incluyo en la rutina?</span>
+            <span className="c-empty__text">Hay {textoPendientes}. Si lo incluyes, la rutina los guarda con las series que tenías puestas. En el entreno solo cuenta lo que hiciste.</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 4 }}>
+              <button type="button" className="c-btn c-btn--secondary" onClick={() => void (preguntar === 'guardar' ? guardarRutina(false) : actualizar(false))}>No incluir</button>
+              <button type="button" className="c-btn c-btn--accent" onClick={() => void (preguntar === 'guardar' ? guardarRutina(true) : actualizar(true))}>Incluir</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
