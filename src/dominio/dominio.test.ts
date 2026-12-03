@@ -5,7 +5,7 @@ import {
   contribucion, volumenPorMusculo, seriesPorSeccion, rmMedioPorMusculo, seriesTotales,
   objetivoDe, estadoObjetivo, porcentajeObjetivo,
   sugerirSerie, sugerirEjercicio,
-  estaEstancado,
+  estaEstancado, racha, minimoRacha,
   diferencia,
   resumirEntreno, formatearDuracion, cambioPorcentual,
   type Biblioteca, type Ejercicio, type Entreno,
@@ -191,4 +191,28 @@ describe('historial', () => {
   it('hoy en hora local', () => {
     expect(hoyLocal(new Date(2026, 11, 2, 23, 30))).toBe('2026-12-02');
   });
+});
+
+it('racha: objetivo menos 2 días, mínimo 1; la semana en curso no la rompe', () => {
+  // hoy jueves 2026-12-03; semanas: 30-nov (2 días), 23-nov (2), 16-nov (1) con objetivo 4 → mínimo 2
+  const dias = ['2026-12-01', '2026-12-02', '2026-11-24', '2026-11-26', '2026-11-17'];
+  expect(racha(dias, '2026-12-03', 4)).toBe(2);
+  expect(racha(['2026-11-24', '2026-11-26'], '2026-12-03', 4)).toBe(1);
+  expect(racha(['2026-11-17'], '2026-12-03', 2)).toBe(0);
+  expect(minimoRacha(2)).toBe(1);
+  expect(minimoRacha(5)).toBe(3);
+});
+
+it('sugerencias: bajar carga y subir solo cuando llegan todas', () => {
+  const reglas = { repsMin: 8, repsMax: 12, rirObjetivo: 1 };
+  const bajas = [{ kg: 80, reps: 6, rir: 0 }, { kg: 80, reps: 7, rir: 0 }];
+  expect(sugerirEjercicio(bajas, { ...reglas, bajarSi: 0 })!.titulo).toBe('Bajar carga');
+  const mixtas = [{ kg: 80, reps: 12, rir: 1 }, { kg: 80, reps: 10, rir: 1 }];
+  expect(sugerirEjercicio(mixtas, { ...reglas, subirCon: 'primera' })!.titulo).toBe('Aumentar carga');
+  expect(sugerirEjercicio(mixtas, { ...reglas, subirCon: 'todas' })!.titulo).toBe('Mantener carga · +reps');
+});
+
+it('estancamiento con mejora mínima', () => {
+  expect(estaEstancado([100, 100.5, 100.4, 100.6], 3, 1)).toBe(true);
+  expect(estaEstancado([100, 100.5, 100.4, 102], 3, 1)).toBe(false);
 });
