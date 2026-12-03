@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, type Intensidad } from '../../ui/index.ts';
 import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, ultimaVez } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos } from '../../datos/index.ts';
+import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, usePerfil } from '../../datos/index.ts';
 import { reabrirEntreno, valorarEntreno } from './acciones.ts';
 
 const toneladas = (kg: number) => `${formatear(Math.round(kg / 100) / 10)} t`;
@@ -18,6 +18,7 @@ export function ResumenPage() {
   const entrenos = useEntrenos();
   const filas = useEntrenosFilas();
   const musculos = useMusculos();
+  const perfil = usePerfil();
   const [calidad, setCalidad] = useState<number | null>(null);
   const [dificultad, setDificultad] = useState<number | null>(null);
   const [tocado, setTocado] = useState<number | null>(null);
@@ -48,17 +49,18 @@ export function ResumenPage() {
         if (f >= 1) directo.add(m);
       }
     }
-    const intensidad = new Map<number, Intensidad>([...series.keys()].map((m) => [m, directo.has(m) ? 'fuerte' : 'suave']));
+    const ocultos = new Set(perfil.musculos_ocultos ?? []);
+    const intensidad = new Map<number, Intensidad>([...series.keys()].filter((m) => !ocultos.has(m)).map((m) => [m, directo.has(m) ? 'fuerte' : 'suave']));
 
     const ejercicios = entreno.ejercicios.map((h) => ({ h, previa: ultimaVez(otros, h.ejercicioId) }));
     return { entreno, resumen, anterior, series, intensidad, ejercicios };
-  }, [biblioteca, entrenos, fila, filas, id]);
+  }, [biblioteca, entrenos, fila, filas, id, perfil]);
 
   if (!fila || !datos) return <div className="pantalla" aria-busy="true" />;
   const { resumen, anterior } = datos;
   const nombre = (ejercicioId: string) => biblioteca?.get(ejercicioId)?.nombre ?? 'Ejercicio';
   const cambio = anterior ? cambioPorcentual(resumen.tonelaje, anterior.tonelaje) : null;
-  const musculoTocado = musculos.find((m) => m.id === tocado);
+  const musculoTocado = musculos.find((m) => m.id === tocado && datos.intensidad.has(m.id));
 
   const valorar = (c: number | null, d: number | null) => { setCalidad(c); setDificultad(d); void valorarEntreno(fila.id, c, d); };
   const volver = async () => { await reabrirEntreno(fila.id); navegar('/entreno', { replace: true }); };

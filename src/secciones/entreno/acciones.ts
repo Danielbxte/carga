@@ -1,5 +1,5 @@
 import { hoyLocal, ultimaVez, type Entreno } from '../../dominio/index.ts';
-import { borrar, db, guardar, nuevoId, pedirSincronizacion, type Borrador } from '../../datos/index.ts';
+import { borrar, db, guardar, nuevoId, pedirSincronizacion, type Borrador, type Predefinida } from '../../datos/index.ts';
 
 /**
  * Acciones del entreno. El entreno en curso vive en un borrador del móvil
@@ -38,6 +38,38 @@ export async function iniciarEntreno(rutinaId: string | null, entrenos: Entreno[
     inicio: Date.now(), activo: 0, usarSugerencia: {}, fin_descanso: null,
     ejercicios: lineas.map((l) => ({ ejercicio_id: l.ejercicio_id, series: seriesIniciales(entrenos, l.ejercicio_id, l.series) })),
   });
+}
+
+/** Ejercicios de tu biblioteca que corresponden a una predefinida (por su id de catálogo). */
+async function lineasDePredefinida(p: Predefinida): Promise<{ ejercicio_id: string; series: number }[]> {
+  const porCatalogo = new Map((await db.ejercicios.toArray()).filter((x) => !x.borrado && x.catalogo_id != null).map((x) => [x.catalogo_id!, x.id]));
+  return p.ejercicios.filter((x) => porCatalogo.has(x.catalogoId)).map((x) => ({ ejercicio_id: porCatalogo.get(x.catalogoId)!, series: x.series }));
+}
+
+/** Empieza una rutina predefinida tal cual (no queda ligada a ninguna rutina tuya). */
+export async function iniciarPredefinida(p: Predefinida, entrenos: Entreno[]): Promise<void> {
+  if (await db.borrador.get('actual')) return;
+  const lineas = await lineasDePredefinida(p);
+  await db.borrador.put({
+    clave: 'actual', id: nuevoId(), rutina_id: null, nombre: p.nombre, codigo: '',
+    inicio: Date.now(), activo: 0, usarSugerencia: {}, fin_descanso: null,
+    ejercicios: lineas.map((l) => ({ ejercicio_id: l.ejercicio_id, series: seriesIniciales(entrenos, l.ejercicio_id, l.series) })),
+  });
+}
+
+/** Copia una predefinida a tus rutinas para poder editarla. Devuelve el id de la rutina nueva. */
+export async function copiarPredefinida(p: Predefinida): Promise<string> {
+  const lineas = await lineasDePredefinida(p);
+  const rutinas = (await db.rutinas.toArray()).filter((r) => !r.borrado);
+  const usados = new Set(rutinas.map((r) => r.codigo));
+  let codigo = 'P1';
+  for (let n = 1; usados.has(codigo); n++) codigo = `P${n}`;
+  const id = nuevoId();
+  const nombres = new Set(rutinas.map((r) => r.nombre));
+  const nombre = nombres.has(p.nombre) ? `${p.nombre} (copia)` : p.nombre;
+  await guardar('rutinas', [{ id, codigo, nombre, orden: rutinas.length }]);
+  await guardar('rutina_ejercicios', lineas.map((l, orden) => ({ id: nuevoId(), rutina_id: id, ejercicio_id: l.ejercicio_id, orden, series: l.series })));
+  return id;
 }
 
 export async function guardarBorrador(b: Borrador): Promise<void> {
