@@ -19,7 +19,7 @@ export function ElegirRutina({ abierta, rutinas, alElegir, alCrear, alCerrar }: 
   if (!abierta) return null;
   return (
     <div className="capa c-scrim" onClick={alCerrar}>
-      <div className="c-actionsheet" role="dialog" aria-label="Elegir entreno" onClick={(e) => e.stopPropagation()}
+      <div className="c-actionsheet" role="dialog" aria-label="Elegir entrenamiento" onClick={(e) => e.stopPropagation()}
         style={{ maxHeight: '80dvh', paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
         <span className="c-actionsheet__grip" />
         <span className="c-label" style={{ paddingBottom: 6 }}>¿QUÉ TOCA HOY?</span>
@@ -28,16 +28,13 @@ export function ElegirRutina({ abierta, rutinas, alElegir, alCrear, alCerrar }: 
             const n = cuentas?.get(r.id) ?? 0;
             return (
               <button key={r.id} type="button" className="c-action" disabled={n === 0} onClick={() => alElegir(r.id)} style={{ opacity: n === 0 ? 0.45 : 1 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                  <span style={{ minWidth: 44, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent)', color: 'var(--ground)', font: '800 15px var(--font-condensed)', fontStretch: '75%' }}>{r.codigo}</span>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.nombre}</span>
-                </span>
-                <span className="c-label">{n ? `${n} EJ. →` : 'VACÍA'}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.nombre}</span>
+                <span className="c-label">{n ? `${n} ${n === 1 ? 'EJERCICIO' : 'EJERCICIOS'} →` : 'VACÍA'}</span>
               </button>
             );
           })}
           <button type="button" className="c-action" onClick={() => alElegir(null)}>
-            Entreno libre<span className="c-label">AÑADES SOBRE LA MARCHA →</span>
+            Entrenamiento libre<span className="c-label">AÑADES SOBRE LA MARCHA →</span>
           </button>
           <button type="button" className="c-action" onClick={alCrear} style={{ color: 'var(--accent-light)' }}>
             + Nueva rutina<span className="c-label" />
