@@ -55,3 +55,23 @@ export async function quitarDeLaRutina(linea: RutinaEjercicio): Promise<void> {
 export async function ordenarLineas(lineas: RutinaEjercicio[]): Promise<void> {
   await guardar('rutina_ejercicios', lineas.map((l, orden) => ({ ...l, orden })));
 }
+
+/**
+ * Guarda un entreno libre como rutina tuya: mismos ejercicios, en el mismo orden y con las series que hiciste
+ * (sin contar los dropsets). El entreno queda enlazado a la rutina para compararlo la próxima vez. Devuelve el id.
+ */
+export async function rutinaDesdeEntreno(entrenoId: string, nombre: string): Promise<string> {
+  const entreno = await db.entrenos.get(entrenoId);
+  if (!entreno) throw new Error('No se encontró el entrenamiento.');
+  const ejercicios = (await db.entreno_ejercicios.where('entreno_id').equals(entrenoId).toArray()).filter(vivo).sort((a, b) => a.orden - b.orden);
+  const series = (await db.series.toArray()).filter((s) => vivo(s) && !s.serie_padre_id);
+  const rutinas = (await db.rutinas.toArray()).filter(vivo);
+  const id = nuevoId();
+  await guardar('rutinas', [{ id, codigo: siguienteCodigo(new Set(rutinas.map((r) => r.codigo))), nombre: nombre.trim() || entreno.nombre, orden: rutinas.length }]);
+  await guardar('rutina_ejercicios', ejercicios.map((e, orden) => ({
+    id: nuevoId(), rutina_id: id, ejercicio_id: e.ejercicio_id, orden,
+    series: series.filter((s) => s.entreno_ejercicio_id === e.id).length || null,
+  })));
+  await guardar('entrenos', [{ ...entreno, rutina_id: id }]);
+  return id;
+}
