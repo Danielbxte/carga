@@ -1,11 +1,11 @@
 import { Link } from 'react-router';
 
-/** RoutineRow: rutina con su código. */
-export function FilaRutina({ codigo, nombre, a }: { codigo: string; nombre: string; a: string }) {
+/** RoutineRow: nombre de la rutina y, a la derecha, un detalle (nº de ejercicios). */
+export function FilaRutina({ nombre, detalle, a }: { nombre: string; detalle?: string; a: string }) {
   return (
     <Link to={a} className="c-routine">
-      <span className="c-routine__name">{codigo}&nbsp;&nbsp;{nombre}</span>
-      <span className="c-label">→</span>
+      <span className="c-routine__name">{nombre}</span>
+      <span className="c-label">{detalle ? `${detalle} ` : ''}→</span>
     </Link>
   );
 }
