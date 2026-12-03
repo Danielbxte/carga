@@ -54,7 +54,7 @@ export function RutinaPage() {
 
   return (
     <div className="pantalla">
-      <Cabecera izquierda="INICIO" volverA="/" derecha="RUTINA">
+      <Cabecera izquierda="RUTINAS" volverA="/mas/rutinas" derecha="RUTINA">
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span className="c-label">NOMBRE DE LA RUTINA</span>
           <input className="c-field" value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={guardarTextos} style={{ textAlign: 'left', padding: '0 12px' }} />
@@ -118,7 +118,7 @@ export function RutinaPage() {
       <ElegirEjercicio abierta={elegir} varios titulo="AÑADIR A LA RUTINA" yaIncluidos={lineas.map((l) => l.ejercicio_id)} alCerrar={() => setElegir(false)}
         alElegir={(ids) => { void añadirALaRutina(rutina.id, ids, lineas); setElegir(false); }} />
       <Dialogo abierto={confirmar} titulo={`¿Borrar «${rutina.nombre}»?`} texto="Se borra la rutina. Tus entrenamientos ya hechos se quedan en el calendario." confirmar="Borrar"
-        alCancelar={() => setConfirmar(false)} alConfirmar={async () => { await borrarRutina(rutina.id); navegar('/', { replace: true }); }} />
+        alCancelar={() => setConfirmar(false)} alConfirmar={async () => { await borrarRutina(rutina.id); navegar('/mas/rutinas', { replace: true }); }} />
     </div>
   );
 }

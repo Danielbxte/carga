@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Boton, Cabecera, FilaMusculo, FilaRutina, MapaCuerpo, Vacio, intensidadDeEstados } from '../../ui/index.ts';
+import { Cabecera, FilaMusculo, MapaCuerpo, intensidadDeEstados } from '../../ui/index.ts';
 import {
   bloquesDe7Dias, estadoObjetivo, formatearDuracion, hoyLocal, lunesDe, objetivoDe, racha, sumarDias,
   volumenPorMusculo, type EstadoObjetivo,
 } from '../../dominio/index.ts';
 import { PREDEFINIDAS, useBiblioteca, useBorrador, useEntrenos, useEntrenosFilas, useMusculos, useObjetivosPersonalizados, usePerfil, useRutinas, type Predefinida } from '../../datos/index.ts';
-import { crearRutina } from './acciones.ts';
-import { copiarPredefinida, iniciarEntreno, iniciarPredefinida } from '../entreno/acciones.ts';
-import { VistaPredefinida } from './VistaPredefinida.tsx';
+import { iniciarEntreno, iniciarPredefinida } from '../entreno/acciones.ts';
 import { BloqueEmpezar, type Eleccion } from './BloqueEmpezar.tsx';
 import { GRUPOS } from '../mas/acciones.ts';
 
@@ -25,7 +23,7 @@ function semanaISO(d: Date): string {
   return `SEM ${n} · ${t.getUTCFullYear()}`;
 }
 
-/** Inicio: empezar, semana en curso con la racha, tus rutinas y el mapa de series por músculo. */
+/** Inicio: semana en curso con la racha, bloque para empezar y el mapa de series por músculo. */
 export function InicioPage() {
   const navegar = useNavigate();
   const rutinas = useRutinas();
@@ -39,8 +37,6 @@ export function InicioPage() {
   const [tocado, setTocado] = useState<number | null>(null);
   const [verGrupos, setVerGrupos] = useState(false);
   const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
-  const [verPredefinidas, setVerPredefinidas] = useState(false);
-  const [predefinida, setPredefinida] = useState<Predefinida | null>(null);
   const hoy = hoyLocal();
 
   const volumen = useMemo(() => {
@@ -76,7 +72,6 @@ export function InicioPage() {
   const ultimo = filas.filter((f) => f.tipo === 'completo').at(-1);
   const duracionUltimo = ultimo?.inicio && ultimo.fin ? Math.round((Date.parse(ultimo.fin) - Date.parse(ultimo.inicio)) / 1000) : null;
 
-  const nueva = async () => navegar(`/rutina/${await crearRutina()}`);
   const predefinidas = perfil.mostrar_predefinidas === false ? [] : PREDEFINIDAS;
   const empezarPredefinida = async (p: Predefinida) => { if (entrenos && !borrador) await iniciarPredefinida(p, entrenos); navegar('/entreno'); };
   const empezar = async (e: Eleccion) => {
@@ -121,38 +116,8 @@ export function InicioPage() {
         <BloqueEmpezar etiqueta={etiqueta} enCurso={!!borrador} rutinas={rutinas} predefinidas={predefinidas}
           ultimaRutinaId={ultimaRutinaId} alSeguir={() => navegar('/entreno')} alEmpezar={(e) => void empezar(e)} />
 
-        <section>
-          <div className="cabecera__fila" style={{ paddingBottom: 4 }}>
-            <span className="c-label">TUS RUTINAS</span>
-            {rutinas.length > 0 ? <Boton variante="contorno" style={{ minHeight: 36, padding: '0 12px', fontSize: 13 }} onClick={() => void nueva()}>+ NUEVA</Boton> : null}
-          </div>
-          {rutinas.length === 0 ? (
-            <Vacio seccion="RUTINAS" titulo="Aún no tienes rutinas" texto="Crea una con sus ejercicios; las series y pesos se recuerdan solos de una vez a otra." accion={<Boton variante="principal" onClick={() => void nueva()}>Crear rutina</Boton>} />
-          ) : (
-            rutinas.map((r) => <FilaRutina key={r.id} nombre={r.nombre} a={`/rutina/${r.id}`} />)
-          )}
-          {predefinidas.length ? (
-            <>
-              <button type="button" aria-expanded={verPredefinidas} onClick={() => setVerPredefinidas(!verPredefinidas)} className="c-row"
-                style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)', marginTop: 8 }}>
-                <span className="c-label" style={{ color: 'var(--ink)' }}>PREDEFINIDAS ({predefinidas.length})</span><span className="c-row__meta">{verPredefinidas ? '−' : '+'}</span>
-              </button>
-              {verPredefinidas ? predefinidas.map((p) => (
-                <button key={p.id} type="button" className="c-routine" onClick={() => setPredefinida(p)}
-                  style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--hairline)', cursor: 'pointer', textAlign: 'left' }}>
-                  <span className="c-routine__name" style={{ color: 'var(--muted)' }}>{p.nombre}</span>
-                  <span className="c-label">{p.ejercicios.length} EJ. →</span>
-                </button>
-              )) : null}
-            </>
-          ) : null}
-        </section>
-
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="cabecera__fila">
-            <h2 className="subtitulo">Series por músculo</h2>
-            <span className="c-label">ÚLTIMOS 7 DÍAS</span>
-          </div>
+          <h2 className="subtitulo" style={{ textAlign: 'center' }}>Series</h2>
           <MapaCuerpo intensidad={intensidadDeEstados(estados)} seleccionado={tocado} alTocar={(m) => { if (!ocultos.has(m)) setTocado(m === tocado ? null : m); }} />
           {filaTocada ? (
             <div onClick={(e) => e.stopPropagation()} style={{ animation: 'c-sheet-in var(--dur-enter) var(--ease-ios) both' }}>
@@ -187,9 +152,6 @@ export function InicioPage() {
         </section>
       </div>
 
-      <VistaPredefinida rutina={predefinida} alCerrar={() => setPredefinida(null)}
-        alEmpezar={() => { const p = predefinida; setPredefinida(null); if (p) void empezarPredefinida(p); }}
-        alCopiar={async () => { const p = predefinida; setPredefinida(null); if (p) navegar(`/rutina/${await copiarPredefinida(p)}`); }} />
     </>
   );
 }
