@@ -21,6 +21,20 @@ export interface Perfil extends Sincronizable {
   pantalla_encendida: boolean;
   objetivo_series: number;
   musculos_radar: number[];
+  /** Entrenamientos por semana que te propones (la racha pide este número − 2, mínimo 1). */
+  objetivo_semanal: number;
+  /** Rango de repeticiones con el que nacen los ejercicios nuevos. */
+  sug_reps_min: number;
+  sug_reps_max: number;
+  /** Proponer subir carga cuando llega al tope la primera serie o todas. */
+  sug_subir: 'primera' | 'todas';
+  /** Series por debajo del mínimo para proponer bajar carga (0 = todas). */
+  sug_bajar: number;
+  /** Sesiones sin mejorar antes de avisar de estancamiento. */
+  estanc_sesiones: number;
+  estanc_metrica: 'rm' | 'carga' | 'tonelaje';
+  /** Mejora mínima (%) para que cuente como mejora. */
+  estanc_minimo: number;
 }
 
 export interface ObjetivoMusculo extends Sincronizable { musculo_id: number; series: number }

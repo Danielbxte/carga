@@ -47,6 +47,14 @@ export const PERFIL_INICIAL: Omit<Perfil, 'user_id' | 'actualizado'> = {
   pantalla_encendida: true,
   objetivo_series: 8,
   musculos_radar: [1, 5, 3, 10, 13, 20, 21, 22],
+  objetivo_semanal: 4,
+  sug_reps_min: 8,
+  sug_reps_max: 14,
+  sug_subir: 'primera',
+  sug_bajar: 0,
+  estanc_sesiones: 3,
+  estanc_metrica: 'rm',
+  estanc_minimo: 0,
 };
 
 /**

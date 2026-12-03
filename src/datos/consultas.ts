@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
 import { aBiblioteca, aEntrenos } from './mapeo.ts';
@@ -12,7 +13,9 @@ import type { Perfil } from './filas.ts';
 const vivo = <T extends { borrado?: string | null }>(f: T) => !f.borrado;
 
 export function usePerfil(): Perfil {
-  return useLiveQuery(() => db.perfiles.toCollection().first(), []) ?? ({ ...PERFIL_INICIAL, user_id: '', actualizado: '' } as Perfil);
+  // Se mezcla con los valores iniciales para que los ajustes nuevos tengan valor en perfiles antiguos
+  const fila = useLiveQuery(() => db.perfiles.toCollection().first(), []);
+  return useMemo(() => ({ ...PERFIL_INICIAL, user_id: '', actualizado: '', ...fila }) as Perfil, [fila]);
 }
 
 export function useMusculos() {
