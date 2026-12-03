@@ -12,6 +12,7 @@ import { BibliotecaPage } from '../secciones/mas/BibliotecaPage.tsx';
 import { FichaPage } from '../secciones/mas/FichaPage.tsx';
 import { ObjetivosPage } from '../secciones/mas/ObjetivosPage.tsx';
 import { RutinasPage } from '../secciones/mas/RutinasPage.tsx';
+import { InformePage } from '../secciones/mas/InformePage.tsx';
 
 /**
  * Rutas de la app. Se usa HashRouter (…/carga/#/progreso) porque GitHub Pages
@@ -65,6 +66,7 @@ export function App() {
           <Route path="/calendario/:id" element={<DiaPage />} />
           <Route path="/progreso/musculo/:id" element={<MusculoPage />} />
           <Route path="/mas/rutinas" element={<RutinasPage />} />
+          <Route path="/mas/informe" element={<InformePage />} />
           <Route path="/mas/biblioteca" element={<BibliotecaPage />} />
           <Route path="/mas/ejercicio/:id" element={<FichaPage />} />
           <Route path="/mas/objetivos" element={<ObjetivosPage />} />
