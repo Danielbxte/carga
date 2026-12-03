@@ -31,6 +31,18 @@ export function App() {
     if (sesion) return arrancarSincronizacion();
   }, [sesion]);
 
+  // Cuando ya se sabe si hay sesión, se desvanece la pantalla de arranque (mínimo ~0,75 s desde que se abrió)
+  useEffect(() => {
+    if (sesion === undefined) return;
+    const el = document.getElementById('arranque');
+    if (!el) return;
+    const t = setTimeout(() => {
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 480);
+    }, Math.max(0, 750 - performance.now()));
+    return () => clearTimeout(t);
+  }, [sesion]);
+
   if (sesion === undefined) return <div className="pantalla" aria-busy="true" />;
 
   return (
