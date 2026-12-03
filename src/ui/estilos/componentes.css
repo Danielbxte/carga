@@ -59,11 +59,13 @@
 @media (prefers-reduced-motion:reduce){.c-btn,.c-tile,.c-routine,.c-field,.c-rest,button.c-chip{transition:opacity 150ms linear,background-color 150ms linear}.c-btn:active,.c-tile:active,button.c-chip:active{transform:none}*,*::before,*::after{animation:none!important}}
 
 /* Barra de pestañas y mapa del cuerpo */
-.c-tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--hairline);background:var(--ground);padding:6px 8px 28px}
+.c-tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--hairline);background:var(--ground);padding:6px 8px calc(env(safe-area-inset-bottom) + 8px);position:relative}
+.c-tabbar__raya{position:absolute;top:-1px;left:8px;width:calc((100% - 16px) / 4);height:2px;pointer-events:none;transform:translateX(calc(var(--progreso, 0) * 100%))}
+.c-tabbar__raya::after{content:"";position:absolute;left:30%;right:30%;top:0;height:2px;background:var(--ink)}
 .c-tab{display:flex;align-items:center;justify-content:center;min-height:var(--touch);font-family:var(--font-mono);font-size:11px;letter-spacing:.02em;color:var(--muted);text-decoration:none;position:relative;transition:color 200ms var(--ease-ios),transform var(--dur-release) var(--ease-spring)}
 .c-tab:active{transform:scale(.94);transition-duration:var(--dur-press)}
 .c-tab--active{color:var(--ink)}
-.c-tab--active::before{content:"";position:absolute;top:-7px;left:30%;right:30%;height:2px;background:var(--ink)}
+
 .c-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .c-map__fig{display:flex;flex-direction:column;align-items:center;gap:6px}
 .c-map .m-goal{fill:var(--accent)}.c-map .m-prog{fill:var(--accent-deep)}.c-map .m-idle{fill:var(--idle)}
