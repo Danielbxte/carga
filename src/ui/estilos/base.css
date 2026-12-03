@@ -59,11 +59,16 @@ html:has(.capa), body:has(.capa) { overflow: hidden; overscroll-behavior: none; 
 .c-actionsheet { max-height: 92dvh; overflow: hidden; }
 
 /* Carril de las cuatro pestañas: desplazamiento horizontal nativo con imán */
-.carril { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.marco {
+  position: fixed; left: 0; right: 0; top: 0;
+  height: var(--alto-app, 100dvh);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.carril { flex: 1 1 auto; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .carril::-webkit-scrollbar { display: none; }
 .carril__pagina { flex: 0 0 100%; width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; scroll-snap-align: start; scroll-snap-stop: always; overscroll-behavior-y: contain; }
-.carril__pagina > .pantalla { min-height: 100%; padding-bottom: var(--alto-pie, 88px); }
-.pie-fijo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; }
+.carril__pagina > .pantalla { min-height: 100%; padding-bottom: 16px; }
+.pie { flex: none; position: relative; z-index: 40; }
 
 /* Comportamiento de app nativa: sin selección de texto ni vista previa de enlaces al mantener pulsado */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
