@@ -31,7 +31,6 @@ export function CalendarioPage() {
     }
     return m;
   }, [filas]);
-  const codigo = (f: EntrenoFila) => rutinas.find((r) => r.id === f.rutina_id)?.codigo ?? '•';
 
   const primero = new Date(año, mes, 1);
   const hueco = (primero.getDay() + 6) % 7;
@@ -55,7 +54,7 @@ export function CalendarioPage() {
 
   return (
     <>
-      <Cabecera izquierda="//// CALENDARIO" derecha={`${completosMes} ENTRENOS`}>
+      <Cabecera izquierda="//// CALENDARIO" derecha={`${completosMes} ENTRENAMIENTOS`}>
         <div className="cabecera__fila">
           <h1 className="titulo" style={{ fontSize: 52 }}>{MESES[mes]}</h1>
           <div style={{ display: 'flex', gap: 4 }}>
@@ -75,39 +74,40 @@ export function CalendarioPage() {
             return (
               <button key={k} type="button" className={clases} onClick={() => setElegido(k)} aria-pressed={k === elegido} aria-label={`${i + 1}${f ? `, ${f.nombre}` : ''}`}>
                 <span>{i + 1}</span>
-                {f ? <span className="c-day__code">{codigo(f)}</span> : null}
               </button>
             );
           })}
         </div>
 
         <section style={{ borderTop: '1px solid var(--hairline)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span className="c-label">{largo.format(new Date(elegido + 'T12:00')).toUpperCase()}{sel?.tipo === 'parcial' ? ' · ENTRENO PARCIAL' : ''}</span>
+          <span className="c-label">{largo.format(new Date(elegido + 'T12:00')).toUpperCase()}{sel?.tipo === 'parcial' ? ' · MARCADO A MANO' : ''}</span>
           {sel && sel.tipo === 'completo' ? (
             <>
-              <h2 className="subtitulo">{codigo(sel)} · {sel.nombre}</h2>
+              <h2 className="subtitulo">{sel.nombre}</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
                 <Dato valor={resumenSel?.duracion != null ? formatearDuracion(resumenSel.duracion) : '—'} etiqueta="DURACIÓN" tamaño={26} />
                 <Dato valor={String(resumenSel?.series ?? 0)} etiqueta="SERIES" tamaño={26} />
                 <Dato valor={`${sel.calidad ?? '—'} · ${sel.dificultad ?? '—'}`} etiqueta="CALIDAD · DIF." tamaño={26} />
               </div>
-              <Link to={`/calendario/${sel.id}`} className="c-row">Ver entreno<span className="c-row__meta">→</span></Link>
+              <Link to={`/calendario/${sel.id}`} className="c-row">Ver entrenamiento<span className="c-row__meta">→</span></Link>
             </>
           ) : sel ? (
             <>
-              <h2 className="subtitulo">{codigo(sel)} · {sel.nombre}</h2>
-              <span className="c-empty__text">Solo marca que entrenaste. No cuenta en las métricas.</span>
+              <h2 className="subtitulo">{sel.nombre}</h2>
+              <span className="c-empty__text">Marcado a mano: cuenta para la constancia y la racha, no en series, volumen ni 1RM.</span>
               <Boton variante="contorno" onClick={() => void quitarParcial(sel.id)}>QUITAR MARCA</Boton>
             </>
           ) : elegido > hoy ? (
             <span className="c-empty__text">Día por llegar.</span>
           ) : (
             <>
-              <h2 className="subtitulo">Sin entreno apuntado</h2>
-              <span className="c-label">MARCAR ENTRENAMIENTO PARCIAL DE:</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {rutinas.map((r) => <button key={r.id} type="button" className="c-chip" onClick={() => void marcarParcial(elegido, r)}>{r.codigo}</button>)}
-                <button type="button" className="c-chip" onClick={() => void marcarParcial(elegido, null)}>OTRO</button>
+              <h2 className="subtitulo">Sin entrenamiento apuntado</h2>
+              <span className="c-label">MARCAR COMO ENTRENAMIENTO DE:</span>
+              <div>
+                {rutinas.map((r) => (
+                  <button key={r.id} type="button" className="c-action" onClick={() => void marcarParcial(elegido, r)}>{r.nombre}<span className="c-label">MARCAR →</span></button>
+                ))}
+                <button type="button" className="c-action" onClick={() => void marcarParcial(elegido, null)}>Entrenamiento libre<span className="c-label">MARCAR →</span></button>
               </div>
             </>
           )}
@@ -116,12 +116,12 @@ export function CalendarioPage() {
         <section style={{ borderTop: '1px solid var(--hairline)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => setAnualAbierto(!anualAbierto)} aria-expanded={anualAbierto} className="cabecera__fila" style={{ background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'pointer' }}>
             <h2 className="subtitulo">Constancia {año}</h2>
-            <span className="c-label">{delAño} ENTRENOS {anualAbierto ? '−' : '+'}</span>
+            <span className="c-label">{delAño} ENTRENAMIENTOS {anualAbierto ? '−' : '+'}</span>
           </button>
           {anualAbierto ? <AñoPorMeses año={año} porDia={porDia} /> : <TiraAnual año={año} porDia={porDia} hoy={hoy} />}
           <div style={{ display: 'flex', gap: 16 }}>
-            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent)', marginRight: 6 }} />ENTRENO</span>
-            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent-deep)', marginRight: 6 }} />PARCIAL</span>
+            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent)', marginRight: 6 }} />ENTRENAMIENTO</span>
+            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent-deep)', marginRight: 6 }} />MARCADO</span>
             <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--idle)', marginRight: 6 }} />DESCANSO</span>
           </div>
         </section>

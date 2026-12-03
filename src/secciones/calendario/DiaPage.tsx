@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { Cabecera, Dato, Titulo } from '../../ui/index.ts';
 import { cargaDeSerie, formatear, formatearDuracion, resumirEntreno } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas, useRutinas } from '../../datos/index.ts';
+import { useBiblioteca, useEntrenos, useEntrenosFilas } from '../../datos/index.ts';
 
 const largo = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 const toneladas = (kg: number) => `${formatear(Math.round(kg / 100) / 10)} t`;
@@ -13,19 +13,17 @@ export function DiaPage() {
   const filas = useEntrenosFilas();
   const entrenos = useEntrenos();
   const biblioteca = useBiblioteca();
-  const rutinas = useRutinas();
   const fila = filas.find((f) => f.id === id);
   const entreno = entrenos?.find((e) => e.id === id);
   const resumen = useMemo(() => (entreno && biblioteca ? resumirEntreno(entreno, biblioteca) : null), [entreno, biblioteca]);
 
   if (!entrenos || !biblioteca || filas.length === 0) return <div className="pantalla" aria-busy="true" />;
   if (!fila || !entreno || !resumen) return <Navigate to="/calendario" replace />;
-  const codigo = rutinas.find((r) => r.id === fila.rutina_id)?.codigo;
 
   return (
     <div className="pantalla">
       <Cabecera izquierda="CALENDARIO" volverA="/calendario" derecha={largo.format(new Date(fila.fecha + 'T12:00')).toUpperCase()}>
-        {codigo ? <span className="c-label">{codigo}</span> : null}
+        <span className="c-label">{fila.tipo === 'parcial' ? 'MARCADO A MANO' : 'ENTRENAMIENTO'}</span>
         <Titulo>{fila.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
           <Dato valor={resumen.duracion !== null ? formatearDuracion(resumen.duracion) : '—'} etiqueta="DURACIÓN" tono="cabecera" />
