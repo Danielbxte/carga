@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Cabecera, Dialogo, FilaMenu, Interruptor, Selector, Titulo } from '../../ui/index.ts';
 import { formatoReloj } from '../../ui/Descanso.tsx';
 import { cambiarPerfil, db, salir, sincronizar, supabaseConfigurado, useEjerciciosFilas, useObjetivosPersonalizados, usePerfil, useSesion } from '../../datos/index.ts';
-import { useEstadoSync } from '../../app/ConPestanas.tsx';
+import { useEstadoSync } from '../../app/useEstadoSync.ts';
 import { exportarCSV, hacerCopia, restaurarCopia } from './acciones.ts';
 
 const corta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
@@ -61,6 +61,8 @@ export function MasPage() {
         <div>
           <FilaMenu texto="Descanso por defecto" detalle="SI EL EJERCICIO NO TIENE EL SUYO"
             control={<Selector etiqueta="descanso" valor={perfil.descanso_seg} paso={15} min={30} max={600} formato={formatoReloj} alCambiar={(v) => cambiar({ descanso_seg: v })} />} />
+          <FilaMenu texto="Mostrar rutinas predefinidas" detalle="EMPUJE, TRACCIÓN, PIERNA, ANTERIOR, POSTERIOR Y FULL BODY"
+            control={<Interruptor etiqueta="Mostrar rutinas predefinidas" activo={perfil.mostrar_predefinidas !== false} alCambiar={(v) => cambiar({ mostrar_predefinidas: v })} />} />
           <FilaMenu texto="Entrenamientos por semana" detalle={`OBJETIVO · LA RACHA PIDE ${Math.max(1, perfil.objetivo_semanal - 2)}`}
             control={<Selector etiqueta="entrenamientos por semana" valor={perfil.objetivo_semanal} min={1} max={7} alCambiar={(v) => cambiar({ objetivo_semanal: v })} />} />
         </div>
@@ -119,7 +121,7 @@ export function MasPage() {
               {sync.tipo === 'error' ? (
                 <div style={{ padding: '10px 12px', border: '1px solid var(--drop)', margin: '4px 0 8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <span className="c-label" style={{ color: 'var(--drop)' }}>MOTIVO DEL ERROR · {sync.pendientes} CAMBIOS PENDIENTES</span>
-                  <span style={{ font: '400 13px/1.4 var(--font-mono)', color: 'var(--ink)', wordBreak: 'break-word', userSelect: 'text' }}>{sync.mensaje}</span>
+                  <span data-seleccionable style={{ font: '400 13px/1.4 var(--font-mono)', color: 'var(--ink)', wordBreak: 'break-word' }}>{sync.mensaje}</span>
                   <button type="button" className="c-label" onClick={() => void sincronizar()} style={{ background: 'none', border: 0, padding: '8px 0', textAlign: 'left', color: 'var(--accent-light)' }}>REINTENTAR AHORA →</button>
                 </div>
               ) : null}
