@@ -109,6 +109,7 @@ export function MasPage() {
 
         <span className="c-label">DATOS</span>
         <div>
+          <FilaMenu texto="Informe de progreso" detalle="PDF" a="/mas/informe" />
           <FilaMenu texto="Exportar a Excel (CSV)" detalle={csv ? `${csv.toUpperCase()} ✓` : '↓'} alPulsar={async () => setCsv(await exportarCSV())} />
           <FilaMenu texto="Copia de seguridad" detalle={ultimaCopia ? `ÚLTIMA: ${corta.format(new Date(ultimaCopia.valor)).toUpperCase()}` : 'NUNCA'} alPulsar={() => void hacerCopia()} />
           <FilaMenu texto="Restaurar copia" alPulsar={() => archivo.current?.click()} />
