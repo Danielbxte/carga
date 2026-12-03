@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Boton, Cabecera, FilaMusculo, Grafica, Radar, Segmentado, Titulo } from '../../ui/index.ts';
-import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, objetivoDe, sesionesDeEjercicio, volumenPorMusculo } from '../../dominio/index.ts';
+import { Boton, Cabecera, Dialogo, FilaMusculo, Grafica, Radar, Segmentado, Titulo } from '../../ui/index.ts';
+import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
 import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
-import { guardarPeso } from './acciones.ts';
+import { borrarPeso, guardarPeso } from './acciones.ts';
 
 type Vista = 'mus' | 'ex' | 'peso';
 type MetricaEj = 'rm' | 'mejor' | 'ton';
@@ -69,30 +69,43 @@ function Ejercicios() {
   const fichas = useEjerciciosFilas();
   const [elegido, setElegido] = useState<string | null>(null);
   const [metrica, setMetrica] = useState<MetricaEj>('rm');
+  const [texto, setTexto] = useState('');
 
   const lista = useMemo(() => {
     if (!biblioteca || !entrenos) return [];
-    return fichas.map((f) => ({ f, sesiones: sesionesDeEjercicio(entrenos, biblioteca, f.id).slice(-12) }))
+    const ids = new Set(entrenos.flatMap((e) => e.ejercicios.map((h) => h.ejercicioId)));
+    return [...ids].map((id) => ({ id, nombre: biblioteca.get(id)?.nombre ?? fichas.find((f) => f.id === id)?.nombre ?? 'Ejercicio', grupo: fichas.find((f) => f.id === id)?.grupo ?? '', sesiones: sesionesDeEjercicio(entrenos, biblioteca, id).slice(-12) }))
       .filter((x) => x.sesiones.length > 0)
       .sort((a, b) => b.sesiones.at(-1)!.fecha.localeCompare(a.sesiones.at(-1)!.fecha));
   }, [biblioteca, entrenos, fichas]);
 
-  if (lista.length === 0) return <span className="c-empty__text">Cuando termines tu primer entreno, aquí verás el 1RM estimado de cada ejercicio.</span>;
-  const actual = lista.find((x) => x.f.id === elegido) ?? lista[0];
+  const filtrada = useMemo(() => {
+    if (!texto.trim()) return lista;
+    const puntuados = (parcial: boolean) => lista.map((x) => ({ x, p: puntuar(texto, indexar(x.nombre, [x.grupo]), parcial) })).filter((y) => y.p > 0).sort((a, b) => b.p - a.p).map((y) => y.x);
+    const exactos = puntuados(false);
+    return exactos.length ? exactos : puntuados(true);
+  }, [lista, texto]);
+
+  if (lista.length === 0) return <span className="c-empty__text">Cuando termines tu primer entrenamiento, aquí verás el 1RM estimado de cada ejercicio.</span>;
+  const actual = filtrada.find((x) => x.id === elegido) ?? lista.find((x) => x.id === elegido) ?? filtrada[0] ?? lista[0];
   const valores = actual.sesiones.map((s) => (metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
   const cambio = cambioPorcentual(valores.at(-1)!, valores[0]);
 
   return (
     <>
+      {lista.length > 5 ? (
+        <input className="c-field" type="search" placeholder="Buscar ejercicio: press, bench, pecho…" value={texto} onChange={(e) => setTexto(e.target.value)}
+          style={{ textAlign: 'left', padding: '0 12px', fontWeight: 400, fontSize: 16 }} />
+      ) : null}
       <span className="c-label">1RM ESTIMADO · TOCA UN EJERCICIO</span>
       <div>
-        {lista.map(({ f, sesiones }) => {
+        {filtrada.length === 0 ? <span className="c-empty__text">Nada con «{texto}».</span> : filtrada.map(({ id, nombre, sesiones }) => {
           const rms = sesiones.map((s) => s.mejorRm ?? 0);
           const d = cambioPorcentual(rms.at(-1)!, rms[0]);
           return (
-            <button key={f.id} type="button" className="c-row" onClick={() => setElegido(f.id)} aria-pressed={f.id === actual.f.id}
-              style={{ width: '100%', border: 0, borderBottom: '1px solid var(--hairline)', background: f.id === actual.f.id ? 'var(--panel)' : 'transparent', textAlign: 'left', padding: '0 8px', font: 'inherit', fontSize: 17, fontWeight: 500 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.nombre}</span>
+            <button key={id} type="button" className="c-row" onClick={() => setElegido(id)} aria-pressed={id === actual.id}
+              style={{ width: '100%', border: 0, borderBottom: '1px solid var(--hairline)', background: id === actual.id ? 'var(--panel)' : 'transparent', textAlign: 'left', padding: '0 8px', font: 'inherit', fontSize: 17, fontWeight: 500 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
               <span style={{ display: 'flex', gap: 10 }}>
                 <span className="c-row__meta">{formatear(Math.round(rms.at(-1)! * 10) / 10)} KG</span>
                 <span className={`c-label ${d && d > 0 ? 'c-up' : d && d < 0 ? 'c-down' : ''}`}>{d === null ? '' : `${signo(d)} %`}</span>
@@ -102,48 +115,125 @@ function Ejercicios() {
         })}
       </div>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--hairline)', paddingTop: 12 }}>
-        <div className="cabecera__fila"><h2 className="subtitulo">{actual.f.nombre}</h2><span className="c-label">ÚLTIMAS {actual.sesiones.length} SESIONES</span></div>
-        <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'MEJOR SERIE' }, { valor: 'ton', texto: 'TONELAJE' }]} />
+        <div className="cabecera__fila"><h2 className="subtitulo">{actual.nombre}</h2><span className="c-label">ÚLTIMAS {actual.sesiones.length} SESIONES</span></div>
+        <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'CARGA MÁX.' }, { valor: 'ton', texto: 'TONELAJE' }]} />
         <div className="cabecera__fila">
           <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
           <span className={`c-label ${cambio && cambio > 0 ? 'c-up' : cambio && cambio < 0 ? 'c-down' : ''}`}>{cambio === null ? '' : `${signo(cambio)} % EN ${valores.length} SESIONES`}</span>
         </div>
-        <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(actual.sesiones[0].fecha), mes(actual.sesiones.at(-1)!.fecha)]} descripcion={`${actual.f.nombre}: evolución de las últimas sesiones`} />
+        <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(actual.sesiones[0].fecha), mes(actual.sesiones.at(-1)!.fecha)]} descripcion={`${actual.nombre}: evolución de las últimas sesiones`} />
       </section>
     </>
   );
 }
 
+type Periodo = '1m' | '3m' | '6m' | '1a' | 'todo';
+const DIAS: Record<Periodo, number> = { '1m': 30, '3m': 91, '6m': 182, '1a': 365, todo: 100000 };
+const NOMBRE_PERIODO: Record<Periodo, string> = { '1m': 'EN 1 MES', '3m': 'EN 3 MESES', '6m': 'EN 6 MESES', '1a': 'EN 1 AÑO', todo: 'DESDE EL PRIMER REGISTRO' };
+const dia = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: '2-digit' });
+const fechaCorta = (iso: string) => dia.format(new Date(iso + 'T12:00')).replace('.', '').toUpperCase();
+
 function Peso() {
   const pesos = usePesos();
   const [texto, setTexto] = useState('');
-  const recientes = pesos.slice(-12);
-  const ultimo = recientes.at(-1);
+  const [verProgreso, setVerProgreso] = useState(false);
+  const [periodo, setPeriodo] = useState<Periodo>('3m');
+  const [aBorrar, setABorrar] = useState<string | null>(null);
+  const hoy = hoyLocal();
+  const ultimo = pesos.at(-1);
+
   const guardarTexto = async () => {
     const n = parseFloat(texto.replace(',', '.'));
     if (!Number.isFinite(n) || n < 20 || n > 400) return;
     await guardarPeso(Math.round(n * 10) / 10);
     setTexto('');
   };
+
+  const desde = sumarDias(hoy, -DIAS[periodo]);
+  const enPeriodo = pesos.filter((p) => p.fecha >= desde);
+  const cambio = enPeriodo.length > 1 ? Math.round((Number(enPeriodo.at(-1)!.valor) - Number(enPeriodo[0].valor)) * 10) / 10 : null;
+
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8, alignItems: 'end' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span className="c-label">PESO DE HOY (KG)</span>
-          <input className="c-field" inputMode="decimal" placeholder={ultimo ? formatear(ultimo.valor) : '75,0'} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void guardarTexto(); }} />
+          <input className="c-field" inputMode="decimal" placeholder={ultimo ? formatear(Number(ultimo.valor)) : '75,0'} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void guardarTexto(); }} />
         </label>
         <Boton variante="principal" onClick={() => void guardarTexto()}>Guardar</Boton>
       </div>
       {ultimo ? (
-        <>
-          <div className="cabecera__fila">
-            <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{formatear(ultimo.valor)} kg <span className="c-label">ACTUAL</span></span>
-            {recientes.length > 1 ? <span className="c-label">{signo(Math.round((ultimo.valor - recientes[0].valor) * 10) / 10)} KG · ÚLTIMOS {recientes.length} REGISTROS</span> : null}
-          </div>
-          {recientes.length > 1 ? <Grafica valores={recientes.map((r) => r.valor)} decimales={1} etiquetas={[mes(recientes[0].fecha), 'HOY']} descripcion="Evolución del peso corporal" /> : null}
-        </>
+        <div className="cabecera__fila">
+          <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Number(ultimo.valor))} kg <span className="c-label">ACTUAL</span></span>
+          <span className="c-label">{ultimo.fecha === hoy ? 'ACTUALIZADO HOY' : fechaCorta(ultimo.fecha)}</span>
+        </div>
+      ) : null}
+
+      {pesos.length > 1 ? (
+        <section>
+          <button type="button" aria-expanded={verProgreso} onClick={() => setVerProgreso(!verProgreso)} className="c-row"
+            style={{ width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)' }}>
+            <span className="c-label" style={{ color: 'var(--ink)' }}>VER PROGRESO DE PESO</span><span className="c-row__meta">{verProgreso ? '−' : '+'}</span>
+          </button>
+          {verProgreso ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12 }}>
+              <Segmentado etiqueta="Periodo" valor={periodo} alCambiar={setPeriodo}
+                opciones={[{ valor: '1m', texto: '1 M' }, { valor: '3m', texto: '3 M' }, { valor: '6m', texto: '6 M' }, { valor: '1a', texto: '1 AÑO' }, { valor: 'todo', texto: 'TODO' }]} />
+              {cambio !== null ? <span className="c-label">{signo(cambio)} KG {NOMBRE_PERIODO[periodo]}</span> : null}
+              <GraficaTemporal puntos={enPeriodo.map((p) => ({ fecha: p.fecha, valor: Number(p.valor) }))} desde={periodo === 'todo' ? enPeriodo[0]?.fecha ?? hoy : desde} hasta={hoy} />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {pesos.length ? (
+        <section>
+          <span className="c-label" style={{ display: 'block', padding: '8px 0' }}>REGISTROS · TOCA UNO PARA BORRARLO</span>
+          {[...pesos].reverse().map((p, i, arr) => {
+            const anterior = arr[i + 1];
+            const d = anterior ? Math.round((Number(p.valor) - Number(anterior.valor)) * 10) / 10 : null;
+            return (
+              <button key={p.id} type="button" className="c-row" onClick={() => setABorrar(p.id)}
+                style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)' }}>
+                <span className="c-label" style={{ color: 'var(--ink)' }}>{fechaCorta(p.fecha)}</span>
+                <span style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}>
+                  <span style={{ font: '500 17px var(--font-display)' }}>{formatear(Number(p.valor))} kg</span>
+                  <span className={`c-label ${d && d < 0 ? 'c-up' : d && d > 0 ? 'c-down' : ''}`} style={{ minWidth: 40, textAlign: 'right' }}>{d === null ? '' : d === 0 ? '=' : signo(d)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </section>
       ) : null}
       <span className="c-label">SE USA EN LOS EJERCICIOS CON TU PROPIO PESO.</span>
+      <Dialogo abierto={aBorrar !== null} titulo="¿Borrar este registro?" texto="Se quita de la gráfica y del historial." confirmar="Borrar"
+        alCancelar={() => setABorrar(null)} alConfirmar={async () => { if (aBorrar) await borrarPeso(aBorrar); setABorrar(null); }} />
     </>
+  );
+}
+
+/** Peso frente al tiempo con fechas reales en el eje: los días sin pesarte se ven como hueco. */
+function GraficaTemporal({ puntos, desde, hasta }: { puntos: { fecha: string; valor: number }[]; desde: string; hasta: string }) {
+  if (puntos.length < 2) return <span className="c-empty__text">Hacen falta al menos dos registros en este periodo.</span>;
+  const W = 340, H = 170, pad = { l: 34, r: 8, t: 10, b: 22 };
+  const t0 = Date.parse(desde + 'T12:00'), t1 = Math.max(t0 + 86400000, Date.parse(hasta + 'T12:00'));
+  const vals = puntos.map((p) => p.valor);
+  const min = Math.floor(Math.min(...vals) - 0.5), max = Math.ceil(Math.max(...vals) + 0.5);
+  const x = (f: string) => pad.l + ((Date.parse(f + 'T12:00') - t0) / (t1 - t0)) * (W - pad.l - pad.r);
+  const y = (v: number) => pad.t + (1 - (v - min) / Math.max(0.1, max - min)) * (H - pad.t - pad.b);
+  const linea = puntos.map((p, i) => `${i ? 'L' : 'M'}${x(p.fecha).toFixed(1)} ${y(p.valor).toFixed(1)}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Peso corporal a lo largo del tiempo">
+      {[min, (min + max) / 2, max].map((v) => (
+        <g key={v}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--hairline)" />
+          <text x={pad.l - 6} y={y(v) + 4} textAnchor="end" fill="var(--muted)" style={{ font: '400 10px var(--font-mono)' }}>{formatear(Math.round(v * 10) / 10)}</text>
+        </g>
+      ))}
+      <path d={linea} fill="none" stroke="var(--accent)" strokeWidth={2} />
+      {puntos.map((p) => <rect key={p.fecha} x={x(p.fecha) - 2.5} y={y(p.valor) - 2.5} width={5} height={5} fill="var(--accent-light)" />)}
+      <text x={pad.l} y={H - 6} fill="var(--muted)" style={{ font: '400 10px var(--font-mono)' }}>{fechaCorta(desde)}</text>
+      <text x={W - pad.r} y={H - 6} textAnchor="end" fill="var(--muted)" style={{ font: '400 10px var(--font-mono)' }}>HOY</text>
+    </svg>
   );
 }

@@ -27,7 +27,7 @@ export function HistorialEjercicio({ ejercicioId, volver, alCerrar }: { ejercici
         <div className="pantalla__contenido">
           {sesiones.length === 0 ? <span className="c-empty__text">Todavía no hay sesiones de este ejercicio.</span> : (
             <>
-              <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'MÁS PESO' }, { valor: 'ton', texto: 'TONELAJE' }]} />
+              <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'CARGA MÁX.' }, { valor: 'ton', texto: 'TONELAJE' }]} />
               <div className="cabecera__fila">
                 <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
                 {cambio !== null ? <span className={`c-label ${cambio > 0 ? 'c-up' : cambio < 0 ? 'c-down' : ''}`}>{cambio > 0 ? '+' : cambio < 0 ? '−' : ''}{Math.abs(cambio)} % EN {valores.length} SESIONES</span> : null}
