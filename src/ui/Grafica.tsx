@@ -18,7 +18,10 @@ export function Grafica({ valores, etiquetas, objetivo, decimales = 0, descripci
   let alto2 = Math.max(...valores, objetivo ?? -Infinity);
   if (bajo === alto2) { bajo -= 1; alto2 += 1; }
   const margen = (alto2 - bajo) * 0.15;
-  bajo -= margen; alto2 += margen;
+  // Si nada es negativo, el eje no baja de 0
+  const minimo = Math.min(...valores, objetivo ?? Infinity);
+  bajo = minimo >= 0 ? Math.max(0, bajo - margen) : bajo - margen;
+  alto2 += margen;
   const x = (i: number) => 34 + (i * (ancho - 40)) / Math.max(1, valores.length - 1);
   const y = (v: number) => base - ((v - bajo) / (alto2 - bajo)) * (base - 16);
   const linea = valores.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');

@@ -26,3 +26,5 @@ export * from './Radar.tsx';
 export * from './TextoAjustado.tsx';
 export * from './FilaDeslizable.tsx';
 export { useRecordado } from './useRecordado.ts';
+export { transicionDeColor } from './transicion.ts';
+export { Info, AvisoOrientativo } from './Info.tsx';
