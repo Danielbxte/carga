@@ -78,7 +78,7 @@
 .c-day:active{transform:scale(.93);transition-duration:var(--dur-press)}
 .c-day__code{font-family:var(--font-display);font-size:15px;font-weight:500;letter-spacing:-.02em;color:inherit}
 .c-day--done{background:var(--accent);color:#ffffff}
-.c-day--partial{background:transparent;border:1px dashed var(--accent-light);color:var(--accent-light)}
+.c-day--partial{background:var(--accent-deep);color:#ffffff}
 .c-day--today{border-color:var(--ink);color:var(--ink)}
 .c-day--sel{box-shadow:inset 0 0 0 2px var(--ink)}
 .c-day--blank{background:transparent;cursor:default;pointer-events:none}

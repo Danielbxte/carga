@@ -50,3 +50,10 @@ input, textarea, select { font-size: 16px; } /* 16 px evita el zoom automático 
   font-family: var(--font-condensed); font-weight: 800; font-stretch: 75%;
   font-size: 34px; letter-spacing: 0.02em; text-transform: uppercase;
 }
+
+/* Con una capa abierta (hojas, diálogos, fichas encima del entrenamiento) la pantalla de detrás no se mueve:
+   solo se desliza el contenido de la capa. */
+html:has(.capa), body:has(.capa) { overflow: hidden; overscroll-behavior: none; }
+.capa { overscroll-behavior: contain; }
+.capa * { overscroll-behavior: contain; }
+.c-actionsheet { max-height: 92dvh; overflow: hidden; }
