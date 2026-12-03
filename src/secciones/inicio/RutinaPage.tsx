@@ -6,7 +6,7 @@ import { ultimaVez } from '../../dominio/index.ts';
 import { guardar, useBorrador, useEjerciciosFilas, useEntrenos, usePerfil, useRutina, type EjercicioFila, type RutinaEjercicio } from '../../datos/index.ts';
 import { iniciarEntreno } from '../entreno/acciones.ts';
 import { ElegirEjercicio } from '../entreno/ElegirEjercicio.tsx';
-import { añadirALaRutina, borrarRutina, cambiarRutina, cambiarSeries, ordenarLineas, quitarDeLaRutina } from './acciones.ts';
+import { añadirALaRutina, borrarRutina, cambiarRutina, cambiarSeries, descartarRecuperables, ejerciciosRecuperables, ordenarLineas, quitarDeLaRutina, recuperarEjercicios, type LineaEntreno } from './acciones.ts';
 
 /**
  * Rutina: nombre, código y ejercicios. Cada ejercicio se despliega para fijar sus series
@@ -25,6 +25,15 @@ export function RutinaPage() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [elegir, setElegir] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  // Ejercicios del último entreno con esta rutina que se quedaron fuera de ella (p. ej. sin series hechas)
+  const [recuperables, setRecuperables] = useState<LineaEntreno[]>([]);
+  const nLineas = datos?.lineas.length ?? 0;
+  useEffect(() => {
+    if (!id) return;
+    let vivo = true;
+    void ejerciciosRecuperables(id).then((r) => { if (vivo) setRecuperables(r); });
+    return () => { vivo = false; };
+  }, [id, nLineas]);
 
   useEffect(() => {
     if (!datos) return;
@@ -63,6 +72,20 @@ export function RutinaPage() {
       </Cabecera>
 
       <div className="pantalla__contenido">
+        {recuperables.length ? (
+          <div style={{ border: '1px solid var(--line-strong)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="c-label" style={{ color: 'var(--ink)' }}>
+              EN TU ÚLTIMO ENTRENO HABÍA {recuperables.length} {recuperables.length === 1 ? 'EJERCICIO QUE NO ESTÁ' : 'EJERCICIOS QUE NO ESTÁN'} EN LA RUTINA
+            </span>
+            <span style={{ color: 'var(--text)', fontSize: 15 }}>{recuperables.map((r) => ficha(r.ejercicio_id)?.nombre ?? 'Ejercicio').join(', ')}</span>
+            <div style={{ display: 'flex', gap: 16 }}>
+              <button type="button" className="c-label" onClick={async () => { await recuperarEjercicios(rutina.id, recuperables); setRecuperables([]); }}
+                style={{ background: 'none', border: 0, padding: '8px 0', color: 'var(--accent-light)', cursor: 'pointer' }}>AÑADIRLOS →</button>
+              <button type="button" className="c-label" onClick={() => { setRecuperables([]); void descartarRecuperables(); }}
+                style={{ background: 'none', border: 0, padding: '8px 0', color: 'var(--muted)', cursor: 'pointer' }}>AHORA NO</button>
+            </div>
+          </div>
+        ) : null}
         <span className="c-label">TOCA UN EJERCICIO PARA AJUSTARLO · ≡ PARA ORDENAR</span>
         <ListaOrdenable
           elementos={lineas}
