@@ -3,15 +3,11 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { arrancarSincronizacion, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
 import { ConPestanas } from './ConPestanas.tsx';
 import { AccesoPage } from '../secciones/acceso/AccesoPage.tsx';
-import { InicioPage } from '../secciones/inicio/InicioPage.tsx';
 import { RutinaPage } from '../secciones/inicio/RutinaPage.tsx';
 import { EntrenoPage } from '../secciones/entreno/EntrenoPage.tsx';
 import { ResumenPage } from '../secciones/entreno/ResumenPage.tsx';
-import { CalendarioPage } from '../secciones/calendario/CalendarioPage.tsx';
 import { DiaPage } from '../secciones/calendario/DiaPage.tsx';
-import { ProgresoPage } from '../secciones/progreso/ProgresoPage.tsx';
 import { MusculoPage } from '../secciones/progreso/MusculoPage.tsx';
-import { MasPage } from '../secciones/mas/MasPage.tsx';
 import { BibliotecaPage } from '../secciones/mas/BibliotecaPage.tsx';
 import { FichaPage } from '../secciones/mas/FichaPage.tsx';
 import { ObjetivosPage } from '../secciones/mas/ObjetivosPage.tsx';
@@ -53,11 +49,12 @@ export function App() {
         </Routes>
       ) : (
         <Routes>
+          {/* Las cuatro pestañas las pinta el marco a la vez (para poder deslizar entre ellas) */}
           <Route element={<ConPestanas />}>
-            <Route path="/" element={<InicioPage />} />
-            <Route path="/calendario" element={<CalendarioPage />} />
-            <Route path="/progreso" element={<ProgresoPage />} />
-            <Route path="/mas" element={<MasPage />} />
+            <Route path="/" element={null} />
+            <Route path="/calendario" element={null} />
+            <Route path="/progreso" element={null} />
+            <Route path="/mas" element={null} />
           </Route>
           <Route path="/rutina/:id" element={<RutinaPage />} />
           <Route path="/entreno" element={<EntrenoPage />} />

@@ -1,112 +1,104 @@
-import { useEffect, useRef, useState, type TouchEvent } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { Aviso, BarraPestanas } from '../ui/index.ts';
-import { escucharSync, estadoSync, sincronizar, type EstadoSync } from '../datos/index.ts';
+import { sincronizar } from '../datos/index.ts';
+import { useEstadoSync } from './useEstadoSync.ts';
+import { InicioPage } from '../secciones/inicio/InicioPage.tsx';
+import { CalendarioPage } from '../secciones/calendario/CalendarioPage.tsx';
+import { ProgresoPage } from '../secciones/progreso/ProgresoPage.tsx';
+import { MasPage } from '../secciones/mas/MasPage.tsx';
 
 const PESTAÑAS = ['/', '/calendario', '/progreso', '/mas'];
-const BORDE = 24; // px junto a los bordes: se dejan para el gesto de volver de iOS
-
-/** ¿Hay algo que ya se desliza de lado (filtros, tiras, gráficas) entre el dedo y el marco? */
-function deslizaDeLado(objetivo: EventTarget | null, marco: HTMLElement): boolean {
-  for (let el = objetivo as HTMLElement | null; el && el !== marco; el = el.parentElement) {
-    if (el.dataset?.sinDeslizar !== undefined) return true;
-    if (el.matches?.('input, textarea, select, [role="slider"]')) return true;
-    const estilo = getComputedStyle(el);
-    if ((estilo.overflowX === 'auto' || estilo.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
-  }
-  return false;
-}
+const PAGINAS = [InicioPage, CalendarioPage, ProgresoPage, MasPage];
 
 /**
- * Marco de las cuatro secciones: contenido, aviso de sincronización y barra de pestañas.
- * Deslizar a izquierda o derecha pasa a la pestaña de al lado; la pantalla sigue al dedo.
+ * Marco de las cuatro secciones. Las cuatro páginas están una al lado de otra en un carril
+ * con desplazamiento horizontal nativo y «imán» (scroll-snap): al deslizar, la página actual
+ * sale y la siguiente entra a la vez, con la suavidad de iOS. Cada página tiene su propio
+ * desplazamiento vertical, y la barra de pestañas y el aviso de sincronización quedan fijos abajo.
  */
 export function ConPestanas() {
   const estado = useEstadoSync();
   const navegar = useNavigate();
   const { pathname } = useLocation();
-  const marco = useRef<HTMLDivElement>(null);
-  const toque = useRef<{ x: number; y: number; t: number; eje: 'x' | 'y' | null } | null>(null);
-  const [desplazamiento, setDesplazamiento] = useState(0);
-  const [animando, setAnimando] = useState(false);
-  const indice = PESTAÑAS.indexOf(pathname);
+  const carril = useRef<HTMLDivElement>(null);
+  const barra = useRef<HTMLDivElement>(null);
+  const pie = useRef<HTMLDivElement>(null);
+  const indice = Math.max(0, PESTAÑAS.indexOf(pathname));
+  const desdeDeslizar = useRef(false);
+  const [listo, setListo] = useState(false);
 
-  const empezar = (e: TouchEvent) => {
-    const t = e.touches[0];
-    if (indice < 0 || e.touches.length > 1 || animando || !marco.current) return;
-    if (t.clientX < BORDE || t.clientX > window.innerWidth - BORDE) return;
-    if (document.querySelector('.capa') || deslizaDeLado(e.target, marco.current)) return;
-    toque.current = { x: t.clientX, y: t.clientY, t: Date.now(), eje: null };
-  };
+  // Posición inicial sin animación
+  useLayoutEffect(() => {
+    const c = carril.current;
+    if (!c) return;
+    c.scrollLeft = indice * c.clientWidth;
+    barra.current?.style.setProperty('--progreso', String(indice));
+    setListo(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mover = (e: TouchEvent) => {
-    const a = toque.current;
-    if (!a) return;
-    const t = e.touches[0];
-    const dx = t.clientX - a.x, dy = t.clientY - a.y;
-    if (!a.eje) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      a.eje = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-    }
-    if (a.eje !== 'x') return;
-    const sinVecina = (dx > 0 && indice === 0) || (dx < 0 && indice === PESTAÑAS.length - 1);
-    setDesplazamiento(sinVecina ? dx / 4 : dx);
-  };
+  // El contenido deja al final el hueco que ocupa el pie fijo (barra + aviso), para que nada quede tapado
+  useEffect(() => {
+    const p = pie.current, c = carril.current;
+    if (!p || !c) return;
+    const ro = new ResizeObserver(() => c.style.setProperty('--alto-pie', `${p.offsetHeight + 12}px`));
+    ro.observe(p);
+    return () => ro.disconnect();
+  }, []);
 
-  const soltar = () => {
-    const a = toque.current;
-    toque.current = null;
-    if (!a || a.eje !== 'x') return;
-    const ancho = window.innerWidth;
-    const velocidad = Math.abs(desplazamiento) / Math.max(1, Date.now() - a.t);
-    const destino = indice + (desplazamiento < 0 ? 1 : -1);
-    const cambia = destino >= 0 && destino < PESTAÑAS.length && (Math.abs(desplazamiento) > ancho * 0.28 || velocidad > 0.5);
-    setAnimando(true);
-    if (!cambia) {
-      setDesplazamiento(0);
-      setTimeout(() => setAnimando(false), 260);
-      return;
-    }
-    const lado = desplazamiento < 0 ? -1 : 1;
-    setDesplazamiento(lado * ancho);
-    setTimeout(() => {
-      navegar(PESTAÑAS[destino]);
-      // La nueva pestaña entra desde el lado contrario
-      setAnimando(false);
-      setDesplazamiento(-lado * ancho * 0.35);
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        setAnimando(true);
-        setDesplazamiento(0);
-        setTimeout(() => setAnimando(false), 260);
-      }));
-    }, 200);
-  };
+  // Al tocar una pestaña (cambia la ruta), el carril se desliza hasta ella
+  useEffect(() => {
+    const c = carril.current;
+    if (!c || !listo) return;
+    if (desdeDeslizar.current) { desdeDeslizar.current = false; return; }
+    c.scrollTo({ left: indice * c.clientWidth, behavior: 'smooth' });
+  }, [indice, listo]);
+
+  // Mientras se desliza, la raya de la barra sigue al dedo; al pararse, se actualiza la ruta
+  useEffect(() => {
+    const c = carril.current;
+    if (!c) return;
+    let parada: ReturnType<typeof setTimeout>;
+    const alDesplazar = () => {
+      const progreso = c.scrollLeft / Math.max(1, c.clientWidth);
+      barra.current?.style.setProperty('--progreso', progreso.toFixed(3));
+      clearTimeout(parada);
+      parada = setTimeout(() => {
+        const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth));
+        if (PESTAÑAS[i] && PESTAÑAS[i] !== window.location.hash.slice(1).split('?')[0] && Math.abs(c.scrollLeft - i * c.clientWidth) < 2) {
+          desdeDeslizar.current = true;
+          navegar(PESTAÑAS[i], { replace: true });
+        }
+      }, 90);
+    };
+    // Al girar o cambiar el tamaño, se recoloca sin animación
+    const alRedimensionar = () => { c.scrollLeft = PESTAÑAS.indexOf(window.location.hash.slice(1).split('?')[0] || '/') * c.clientWidth; };
+    c.addEventListener('scroll', alDesplazar, { passive: true });
+    window.addEventListener('resize', alRedimensionar);
+    return () => { c.removeEventListener('scroll', alDesplazar); window.removeEventListener('resize', alRedimensionar); clearTimeout(parada); };
+  }, [navegar]);
 
   return (
-    <div className="pantalla" style={{ overflowX: 'hidden' }}>
-      <div ref={marco} onTouchStart={empezar} onTouchMove={mover} onTouchEnd={soltar} onTouchCancel={soltar}
-        style={{
-          flex: 1, display: 'flex', flexDirection: 'column', touchAction: 'pan-y',
-          transform: desplazamiento ? `translate3d(${desplazamiento}px, 0, 0)` : undefined,
-          opacity: 1 - Math.min(0.35, Math.abs(desplazamiento) / (window.innerWidth * 2)),
-          transition: animando ? 'transform 240ms var(--ease-ios), opacity 240ms var(--ease-ios)' : 'none',
-        }}>
-        <Outlet />
+    <div style={{ height: '100dvh', overflow: 'hidden', position: 'relative' }}>
+      <div ref={carril} className="carril">
+        {PAGINAS.map((Pagina, i) => (
+          <section key={PESTAÑAS[i]} className="carril__pagina" aria-hidden={i !== indice} inert={i !== indice ? true : undefined}>
+            <div className="pantalla">
+              <Pagina />
+            </div>
+          </section>
+        ))}
       </div>
-      {estado.tipo !== 'al-dia' ? (
-        <div style={{ padding: '0 20px 12px' }}>
-          {estado.tipo === 'sin-conexion' ? <Aviso tipo="sin-conexion" texto={`SIN CONEXIÓN · ${estado.pendientes} CAMBIOS GUARDADOS EN EL MÓVIL`} /> : null}
-          {estado.tipo === 'sincronizando' && estado.pendientes > 0 ? <Aviso tipo="sincronizando" texto={`SINCRONIZANDO ${estado.pendientes} CAMBIOS…`} /> : null}
-          {estado.tipo === 'error' ? <Aviso tipo="error" texto="NO SE PUDO SINCRONIZAR · DETALLE EN MÁS" alReintentar={() => void sincronizar()} /> : null}
-        </div>
-      ) : null}
-      <BarraPestanas />
+      <div ref={pie} className="pie-fijo">
+        {estado.tipo !== 'al-dia' ? (
+          <div style={{ padding: '8px 20px', background: 'var(--ground)' }}>
+            {estado.tipo === 'sin-conexion' ? <Aviso tipo="sin-conexion" texto={`SIN CONEXIÓN · ${estado.pendientes} CAMBIOS GUARDADOS EN EL MÓVIL`} /> : null}
+            {estado.tipo === 'sincronizando' && estado.pendientes > 0 ? <Aviso tipo="sincronizando" texto={`SINCRONIZANDO ${estado.pendientes} CAMBIOS…`} /> : null}
+            {estado.tipo === 'error' ? <Aviso tipo="error" texto="NO SE PUDO SINCRONIZAR · DETALLE EN MÁS" alReintentar={() => void sincronizar()} /> : null}
+          </div>
+        ) : null}
+        <div ref={barra}><BarraPestanas /></div>
+      </div>
     </div>
   );
-}
-
-export function useEstadoSync(): EstadoSync {
-  const [estado, setEstado] = useState(estadoSync());
-  useEffect(() => escucharSync(setEstado), []);
-  return estado;
 }
