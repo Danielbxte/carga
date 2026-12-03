@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Boton, Cabecera, FilaMusculo, FilaRutina, MapaCuerpo, TextoAjustado, Vacio, intensidadDeEstados } from '../../ui/index.ts';
+import { Boton, Cabecera, FilaMusculo, FilaRutina, MapaCuerpo, Vacio, intensidadDeEstados } from '../../ui/index.ts';
 import {
   bloquesDe7Dias, estadoObjetivo, formatearDuracion, hoyLocal, lunesDe, objetivoDe, racha, sumarDias,
   volumenPorMusculo, type EstadoObjetivo,
@@ -9,7 +9,7 @@ import { PREDEFINIDAS, useBiblioteca, useBorrador, useEntrenos, useEntrenosFilas
 import { crearRutina } from './acciones.ts';
 import { copiarPredefinida, iniciarEntreno, iniciarPredefinida } from '../entreno/acciones.ts';
 import { VistaPredefinida } from './VistaPredefinida.tsx';
-import { ElegirRutina } from './ElegirRutina.tsx';
+import { BloqueEmpezar, type Eleccion } from './BloqueEmpezar.tsx';
 import { GRUPOS } from '../mas/acciones.ts';
 
 const corta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
@@ -36,7 +36,6 @@ export function InicioPage() {
   const perfil = usePerfil();
   const personalizados = useObjetivosPersonalizados();
   const borrador = useBorrador();
-  const [eligiendo, setEligiendo] = useState(false);
   const [tocado, setTocado] = useState<number | null>(null);
   const [verGrupos, setVerGrupos] = useState(false);
   const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
@@ -59,7 +58,8 @@ export function InicioPage() {
   const visibles = filasMusculo.filter((f) => !ocultos.has(f.m.id));
   const estados = new Map<number, EstadoObjetivo>(visibles.map((f) => [f.m.id, f.estado]));
   const grupos = GRUPOS.map((g) => {
-    const deGrupo = visibles.filter((f) => f.m.grupo === g);
+    // En la lista por grupos no salen los músculos con objetivo de 0 series
+    const deGrupo = visibles.filter((f) => f.m.grupo === g && f.objetivo > 0);
     return { g, filas: deGrupo, series: deGrupo.reduce((a, f) => a + f.series, 0), objetivo: deGrupo.reduce((a, f) => a + f.objetivo, 0) };
   }).filter((x) => x.filas.length);
   const filaTocada = visibles.find((f) => f.m.id === tocado);
@@ -79,35 +79,24 @@ export function InicioPage() {
   const nueva = async () => navegar(`/rutina/${await crearRutina()}`);
   const predefinidas = perfil.mostrar_predefinidas === false ? [] : PREDEFINIDAS;
   const empezarPredefinida = async (p: Predefinida) => { if (entrenos && !borrador) await iniciarPredefinida(p, entrenos); navegar('/entreno'); };
+  const empezar = async (e: Eleccion) => {
+    if (e.tipo === 'predefinida') { const p = predefinidas.find((x) => x.id === e.id); if (p) await empezarPredefinida(p); return; }
+    if (entrenos && !borrador) await iniciarEntreno(e.tipo === 'rutina' ? e.id : null, entrenos);
+    navegar('/entreno');
+  };
+  const ultimaRutinaId = [...filas].reverse().find((f) => f.rutina_id)?.rutina_id ?? null;
+  const etiqueta = borrador ? `EN CURSO · ${borrador.nombre.toUpperCase()}` : ultimo
+    ? `ÚLTIMO · ${ultimo.nombre.toUpperCase()} · ${corta.format(new Date(ultimo.fecha + 'T12:00')).toUpperCase()}${duracionUltimo !== null ? ` · ${formatearDuracion(duracionUltimo)}` : ''}`
+    : 'AÚN NO HAS ENTRENADO';
 
   return (
     <>
-      <Cabecera izquierda="//// CARGA" derecha={semanaISO(new Date())} />
-
-      <div className="pantalla__contenido" onClick={() => setTocado(null)}>
-        {/* Empezar: bloque horizontal azul con el último entrenamiento dentro */}
-        <button type="button" className="c-btn c-btn--accent" onClick={() => (borrador ? navegar('/entreno') : setEligiendo(true))}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 14, padding: '14px 16px', minHeight: 116, textAlign: 'left' }}>
-          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span className="c-label" style={{ color: 'var(--ground)', opacity: 0.75 }}>
-              {borrador ? `EN CURSO · ${borrador.nombre.toUpperCase()}` : ultimo
-                ? `ÚLTIMO · ${ultimo.nombre.toUpperCase()} · ${corta.format(new Date(ultimo.fecha + 'T12:00')).toUpperCase()}${duracionUltimo !== null ? ` · ${formatearDuracion(duracionUltimo)}` : ''}`
-                : 'AÚN NO HAS ENTRENADO'}
-            </span>
-          </span>
-          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
-            <TextoAjustado maximo={34} style={{ fontFamily: 'var(--font-condensed)', fontWeight: 800, lineHeight: 0.9, fontStretch: '75%', textTransform: 'uppercase', color: 'var(--ground)' }}>
-              {borrador ? 'Seguir entrenamiento' : 'Empezar entrenamiento'}
-            </TextoAjustado>
-            <span style={{ font: '500 28px/1 var(--font-display)', color: 'var(--ground)', flex: 'none' }}>→</span>
-          </span>
-        </button>
-
-        {/* Semana en curso */}
+      <Cabecera izquierda="//// CARGA" derecha={semanaISO(new Date())}>
+        {/* Semana en curso con la racha, arriba del todo */}
         <button type="button" onClick={() => navegar('/calendario')}
           style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit' }}>
           <span className="cabecera__fila">
-            <span className="c-label" style={{ color: semanas ? 'var(--accent-light)' : undefined }}>
+            <span className="c-label">
               {semanas ? `RACHA · ${semanas} ${semanas === 1 ? 'SEMANA' : 'SEMANAS'}` : 'EMPIEZA TU RACHA ESTA SEMANA'}
             </span>
             <span className="c-label">{hechosSemana} / {objetivoSemanal} ENTRENAMIENTOS{hechosSemana >= objetivoSemanal ? ' ✓' : ''}</span>
@@ -118,14 +107,19 @@ export function InicioPage() {
               return (
                 <span key={d} style={{
                   height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: t === 'completo' ? 'var(--accent)' : t === 'parcial' ? 'var(--accent-deep)' : 'var(--idle)',
-                  outline: d === hoy ? '1px solid var(--ink)' : 'none', outlineOffset: -1,
-                  color: t ? 'var(--ground)' : 'var(--muted)', font: '400 11px var(--font-mono)', letterSpacing: '0.08em',
+                  background: t === 'completo' ? 'var(--ink)' : t === 'parcial' ? 'var(--haze)' : 'rgba(10, 10, 11, 0.38)',
+                  outline: d === hoy ? '2px solid var(--ink)' : 'none', outlineOffset: t ? 2 : -2,
+                  color: t ? 'var(--ground)' : 'var(--ink)', font: `${t ? 600 : 400} 11px var(--font-mono)`, letterSpacing: '0.08em',
                 }}>{'LMXJVSD'[i]}</span>
               );
             })}
           </span>
         </button>
+      </Cabecera>
+
+      <div className="pantalla__contenido" onClick={() => setTocado(null)}>
+        <BloqueEmpezar etiqueta={etiqueta} enCurso={!!borrador} rutinas={rutinas} predefinidas={predefinidas}
+          ultimaRutinaId={ultimaRutinaId} alSeguir={() => navegar('/entreno')} alEmpezar={(e) => void empezar(e)} />
 
         <section>
           <div className="cabecera__fila" style={{ paddingBottom: 4 }}>
@@ -196,9 +190,6 @@ export function InicioPage() {
       <VistaPredefinida rutina={predefinida} alCerrar={() => setPredefinida(null)}
         alEmpezar={() => { const p = predefinida; setPredefinida(null); if (p) void empezarPredefinida(p); }}
         alCopiar={async () => { const p = predefinida; setPredefinida(null); if (p) navegar(`/rutina/${await copiarPredefinida(p)}`); }} />
-      <ElegirRutina abierta={eligiendo} rutinas={rutinas} predefinidas={predefinidas}
-        alElegirPredefinida={(p) => { setEligiendo(false); void empezarPredefinida(p); }} alCerrar={() => setEligiendo(false)} alCrear={() => { setEligiendo(false); void nueva(); }}
-        alElegir={async (rutinaId) => { if (entrenos) await iniciarEntreno(rutinaId, entrenos); setEligiendo(false); navegar('/entreno'); }} />
     </>
   );
 }
