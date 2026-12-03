@@ -6,3 +6,4 @@ export * from './sincronizacion.ts';
 export * from './escritura.ts';
 export * from './consultas.ts';
 export * from './mapeo.ts';
+export * from './predefinidas.ts';

@@ -55,6 +55,8 @@ export const PERFIL_INICIAL: Omit<Perfil, 'user_id' | 'actualizado'> = {
   estanc_sesiones: 3,
   estanc_metrica: 'rm',
   estanc_minimo: 0,
+  musculos_ocultos: [],
+  mostrar_predefinidas: true,
 };
 
 /**

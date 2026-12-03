@@ -35,6 +35,9 @@ export interface Perfil extends Sincronizable {
   estanc_metrica: 'rm' | 'carga' | 'tonelaje';
   /** Mejora mínima (%) para que cuente como mejora. */
   estanc_minimo: number;
+  /** Músculos que no quieres ver (siguen contando series por dentro). */
+  musculos_ocultos: number[];
+  mostrar_predefinidas: boolean;
 }
 
 export interface ObjetivoMusculo extends Sincronizable { musculo_id: number; series: number }
