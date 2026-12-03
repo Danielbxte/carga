@@ -11,3 +11,4 @@ export * from './resumen.ts';
 export * from './historial.ts';
 export * from './busqueda.ts';
 export * from './racha.ts';
+export * from './progreso.ts';

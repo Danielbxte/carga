@@ -90,9 +90,10 @@ function encaje(q: string, p: string): number {
   if (p.startsWith(q)) return q.length >= 2 ? 2.5 : 1.5;
   if (q.length >= 4 && p.includes(q)) return 2;
   if (q.length >= 4 && q.startsWith(p) && p.length >= 4) return 1.8;
-  const tolerancia = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0;
-  if (tolerancia && distancia(q, p.slice(0, Math.max(q.length, Math.min(p.length, q.length + 1))), tolerancia) <= tolerancia) return 1.4;
-  if (tolerancia && distancia(q, p, tolerancia) <= tolerancia) return 1.2;
+  // Parecidas por errata: cuentan poco, para que «tríceps» saque primero los de tríceps y debajo los de bíceps
+  const tolerancia = q.length >= 6 ? 2 : q.length >= 4 ? 1 : 0;
+  if (tolerancia && distancia(q, p.slice(0, Math.max(q.length, Math.min(p.length, q.length + 1))), tolerancia) <= tolerancia) return 0.5;
+  if (tolerancia && distancia(q, p, tolerancia) <= tolerancia) return 0.4;
   return 0;
 }
 
