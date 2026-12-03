@@ -23,3 +23,5 @@ export * from './Sugerencia.tsx';
 export * from './MapaCuerpo.tsx';
 export * from './ListaOrdenable.tsx';
 export * from './Radar.tsx';
+export * from './TextoAjustado.tsx';
+export * from './FilaDeslizable.tsx';
