@@ -53,7 +53,7 @@ export function BibliotecaPage() {
                 <span>{e.nombre}</span>
                 <span className="c-row__meta" style={{ textAlign: 'left' }}>{m?.principal.toUpperCase() ?? '—'}{m?.secundarios.length ? ` · ${m.secundarios.join(', ').toUpperCase()}` : ''}</span>
               </span>
-              <span className="c-label" style={{ flex: 'none' }}>{e.grupo.toUpperCase()} →</span>
+              <span className="c-label" style={{ flex: 'none', color: e.catalogo_id == null ? 'var(--accent-light)' : undefined }}>{e.catalogo_id == null ? 'PROPIO · ' : ''}{e.grupo.toUpperCase()} →</span>
             </Link>
           ))}
         </div>

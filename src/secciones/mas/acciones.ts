@@ -10,10 +10,10 @@ export const GRUPOS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Antebrazos', 'P
 export type FichaEditable = Omit<EjercicioFila, 'user_id' | 'actualizado' | 'borrado' | '_pendiente'>;
 export interface MusculoEditable { musculo_id: number; rol: 'principal' | 'secundario'; factor: number; seccion_id: number | null }
 
-export function fichaNueva(): FichaEditable {
+export function fichaNueva(repsMin = 8, repsMax = 14): FichaEditable {
   return {
     id: nuevoId(), catalogo_id: null, nombre: '', siglas: '', grupo: 'Pecho', tipo_carga: 'maquina',
-    unilateral: false, peso_corporal: false, contar_indirectas: true, reps_min: 8, reps_max: 14, descanso_seg: null, nota: null,
+    unilateral: false, peso_corporal: false, contar_indirectas: true, reps_min: repsMin, reps_max: repsMax, descanso_seg: null, nota: null,
   };
 }
 
@@ -89,7 +89,7 @@ export async function exportarCSV(): Promise<string> {
   const hechoPor = new Map(hechos.filter(vivo).map((h) => [h.id, h]));
   const ejercicioPor = new Map(ejercicios.map((e) => [e.id, e]));
   const rutinaPor = new Map(rutinas.map((r) => [r.id, r]));
-  const filas = [['fecha', 'rutina', 'entreno', 'orden', 'ejercicio', 'serie', 'tipo', 'kg', 'reps', 'rir', 'peso_corporal', 'calidad', 'dificultad']];
+  const filas = [['fecha', 'rutina', 'entrenamiento', 'orden', 'ejercicio', 'serie', 'tipo', 'kg', 'reps', 'rir', 'peso_corporal', 'calidad', 'dificultad']];
   const lista = series.filter(vivo).map((s) => {
     const h = hechoPor.get(s.entreno_ejercicio_id);
     const e = h ? entrenoPor.get(h.entreno_id) : undefined;
@@ -97,7 +97,7 @@ export async function exportarCSV(): Promise<string> {
   }).filter((x) => x.h && x.e)
     .sort((a, b) => a.e!.fecha.localeCompare(b.e!.fecha) || (a.e!.inicio ?? '').localeCompare(b.e!.inicio ?? '') || a.h!.orden - b.h!.orden || a.s.orden - b.s.orden);
   for (const { s, h, e } of lista) {
-    filas.push([e!.fecha, rutinaPor.get(e!.rutina_id ?? '')?.codigo ?? '', e!.nombre, String(h!.orden + 1), ejercicioPor.get(h!.ejercicio_id)?.nombre ?? '',
+    filas.push([e!.fecha, rutinaPor.get(e!.rutina_id ?? '')?.nombre ?? '', e!.nombre, String(h!.orden + 1), ejercicioPor.get(h!.ejercicio_id)?.nombre ?? '',
       String(s.orden + 1), s.serie_padre_id ? 'dropset' : 'serie', s.kg as never, s.reps as never, s.rir as never, s.peso_corporal_kg as never, e!.calidad as never, e!.dificultad as never]);
   }
   const nombre = `carga-${hoy()}.csv`;

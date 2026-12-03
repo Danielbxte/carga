@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Boton, Cabecera, Dialogo, FilaMenu, Interruptor, Selector } from '../../ui/index.ts';
 import { formatoReloj } from '../../ui/Descanso.tsx';
 import { db, useMusculos, usePerfil, useSecciones, type TipoCarga } from '../../datos/index.ts';
+import { EJERCICIOS, EJERCICIO_MUSCULOS } from '../../datos/catalogo.ts';
 import { borrarEjercicio, fichaNueva, GRUPOS, guardarFicha, siglasDe, type FichaEditable, type MusculoEditable } from './acciones.ts';
 
 const CARGAS: { valor: TipoCarga; texto: string }[] = [
@@ -47,6 +48,7 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
   const [lista, setLista] = useState<MusculoEditable[]>([]);
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [restaurando, setRestaurando] = useState(false);
 
   // Copia editable: se carga una vez por ejercicio
   useEffect(() => {
@@ -58,7 +60,7 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
       setLista(guardado.musculos.filter((m) => !m.borrado).map(({ musculo_id, rol, factor, seccion_id }) => ({ musculo_id, rol, factor: Number(factor), seccion_id }))
         .sort((a, b) => (a.rol === b.rol ? 0 : a.rol === 'principal' ? -1 : 1)));
     } else {
-      setFicha(fichaNueva());
+      setFicha(fichaNueva(perfil.sug_reps_min, perfil.sug_reps_max));
       setLista([{ musculo_id: 1, rol: 'principal', factor: 1, seccion_id: null }]);
     }
   }, [guardado, ficha]);
@@ -76,10 +78,32 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
   const cambiarPrincipal = (mid: number) => setLista([{ musculo_id: mid, rol: 'principal', factor: 1, seccion_id: null }, ...secundarios.filter((s) => s.musculo_id !== mid)]);
   const cambiarSecundario = (mid: number, cambios: Partial<MusculoEditable>) => setLista(lista.map((m) => (m.musculo_id === mid ? { ...m, ...cambios } : m)));
 
+  // Ejercicios de la biblioteca base: no se borran; se pueden restaurar a como venían
+  const base = ficha.catalogo_id != null;
+  const fila = base ? EJERCICIOS.find((e) => e[0] === ficha.catalogo_id) : undefined;
+  const original = fila ? { id: fila[0], nombre: fila[1], siglas: fila[2], grupo: fila[3], tipo_carga: fila[4], peso_corporal: fila[5] } : undefined;
+  const musculosOriginales: MusculoEditable[] = original
+    ? EJERCICIO_MUSCULOS.filter((m) => m[0] === original.id).map(([, musculo_id, rol, factor, seccion_id]) => ({ musculo_id, rol, factor, seccion_id }))
+    : [];
+  const clave = (ms: MusculoEditable[]) => ms.map((m) => `${m.musculo_id}:${m.rol}:${m.factor}:${m.seccion_id}`).sort().join('|');
+  const modificado = !!original && (
+    ficha.nombre !== original.nombre || ficha.grupo !== original.grupo || ficha.tipo_carga !== original.tipo_carga
+    || ficha.peso_corporal !== original.peso_corporal || ficha.unilateral || !ficha.contar_indirectas
+    || ficha.reps_min !== 8 || ficha.reps_max !== 14 || ficha.descanso_seg !== null || clave(lista) !== clave(musculosOriginales));
+  const restaurar = async () => {
+    if (!original) return;
+    const restaurada = { ...ficha, nombre: original.nombre, siglas: original.siglas, grupo: original.grupo, tipo_carga: original.tipo_carga,
+      peso_corporal: original.peso_corporal, unilateral: false, contar_indirectas: true, reps_min: 8, reps_max: 14, descanso_seg: null };
+    setFicha(restaurada);
+    setLista(musculosOriginales);
+    await guardarFicha(restaurada, musculosOriginales, guardado.musculos);
+    setRestaurando(false);
+  };
+
   const guardarTodo = async () => {
     if (!ficha.nombre.trim()) return setError('Ponle un nombre al ejercicio.');
     if (!principal) return setError('Elige el músculo principal.');
-    if (ficha.reps_min > ficha.reps_max) return setError('Las reps mínimas no pueden pasar de las máximas.');
+    if (ficha.reps_min >= ficha.reps_max) return setError('Las repeticiones mínimas tienen que ser menos que las máximas.');
     await guardarFicha(ficha, lista, guardado.musculos);
     alSalir();
   };
@@ -151,8 +175,8 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
 
         <h2 className="subtitulo">Progresión</h2>
         <div>
-          <FilaMenu texto="Reps mínimas" control={<Selector etiqueta="reps mínimas" valor={ficha.reps_min} min={1} max={50} alCambiar={(v) => poner('reps_min', v)} />} />
-          <FilaMenu texto="Reps máximas" control={<Selector etiqueta="reps máximas" valor={ficha.reps_max} min={1} max={50} alCambiar={(v) => poner('reps_max', v)} />} />
+          <FilaMenu texto="Repeticiones mínimas" control={<Selector etiqueta="repeticiones mínimas" valor={ficha.reps_min} min={1} max={ficha.reps_max - 1} alCambiar={(v) => poner('reps_min', v)} />} />
+          <FilaMenu texto="Repeticiones máximas" control={<Selector etiqueta="repeticiones máximas" valor={ficha.reps_max} min={ficha.reps_min + 1} max={50} alCambiar={(v) => poner('reps_max', v)} />} />
           <FilaMenu texto="Descanso" detalle={ficha.descanso_seg === null ? 'EL GENERAL' : 'PROPIO · TOCA − HASTA 0:30 Y OTRA VEZ PARA EL GENERAL'}
             control={<Selector etiqueta="descanso" valor={ficha.descanso_seg ?? perfil.descanso_seg} paso={15} min={15} max={600} formato={formatoReloj}
               alCambiar={(v) => poner('descanso_seg', v < 30 ? null : v)} />} />
@@ -163,15 +187,18 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
           <textarea className="c-field" rows={3} value={ficha.nota ?? ''} placeholder="Ajustes de la máquina, agarre…" onChange={(e) => poner('nota', e.target.value)} style={{ textAlign: 'left', padding: 12, height: 'auto', fontWeight: 400, resize: 'vertical' }} />
         </label>
 
-        <div style={{ display: 'grid', gridTemplateColumns: id === 'nuevo' || !alBorrar ? '1fr' : 'auto minmax(0, 1fr)', gap: 8 }}>
-          {id !== 'nuevo' && alBorrar ? <Boton variante="contorno" style={{ color: 'var(--drop)', borderColor: 'var(--hairline)' }} onClick={() => setConfirmar(true)}>BORRAR</Boton> : null}
+        {modificado ? <Boton variante="contorno" onClick={() => setRestaurando(true)}>↺ RESTAURAR ORIGINAL</Boton> : null}
+        <div style={{ display: 'grid', gridTemplateColumns: id === 'nuevo' || !alBorrar || base ? '1fr' : 'auto minmax(0, 1fr)', gap: 8 }}>
+          {id !== 'nuevo' && alBorrar && !base ? <Boton variante="contorno" style={{ color: 'var(--drop)', borderColor: 'var(--hairline)' }} onClick={() => setConfirmar(true)}>BORRAR</Boton> : null}
           <Boton variante="principal" onClick={() => void guardarTodo()}>Guardar</Boton>
         </div>
         <span className="c-label">AL GUARDAR SE RECALCULA EL VOLUMEN DE LOS ENTRENOS ANTIGUOS.</span>
       </div>
 
       <Dialogo abierto={error !== null} titulo="Falta algo" texto={error ?? ''} confirmar="Vale" alConfirmar={() => setError(null)} alCancelar={() => setError(null)} />
-      <Dialogo abierto={confirmar} titulo={`¿Borrar ${ficha.nombre.toLowerCase()}?`} texto="Desaparece de la biblioteca y de tus rutinas. Los entrenos ya hechos con él se conservan." confirmar="Borrar"
+      <Dialogo abierto={restaurando} titulo="¿Restaurar el original?" texto="Vuelven nombre, músculos, factores, repeticiones, descanso y tipo de carga a como venían en la biblioteca. Tu nota no se toca." confirmar="Restaurar"
+        alCancelar={() => setRestaurando(false)} alConfirmar={() => void restaurar()} />
+      <Dialogo abierto={confirmar} titulo={`¿Borrar ${ficha.nombre.toLowerCase()}?`} texto="Desaparece de la biblioteca y de tus rutinas. Los entrenamientos ya hechos con él se conservan." confirmar="Borrar"
         alCancelar={() => setConfirmar(false)} alConfirmar={async () => { await borrarEjercicio(ficha.id); alBorrar?.(); }} />
     </div>
   );

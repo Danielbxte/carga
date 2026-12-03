@@ -2,11 +2,26 @@ import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Cabecera, Dialogo, FilaMenu, Interruptor, Selector, Titulo } from '../../ui/index.ts';
 import { formatoReloj } from '../../ui/Descanso.tsx';
-import { cambiarPerfil, db, salir, supabaseConfigurado, useEjerciciosFilas, useObjetivosPersonalizados, usePerfil, useSesion } from '../../datos/index.ts';
+import { cambiarPerfil, db, salir, sincronizar, supabaseConfigurado, useEjerciciosFilas, useObjetivosPersonalizados, usePerfil, useSesion } from '../../datos/index.ts';
 import { useEstadoSync } from '../../app/ConPestanas.tsx';
 import { exportarCSV, hacerCopia, restaurarCopia } from './acciones.ts';
 
 const corta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
+
+/** Fila con varias opciones excluyentes (botones). */
+function Opciones<T extends string | number>({ texto, valor, opciones, alCambiar }: { texto: string; valor: T; opciones: { valor: T; texto: string }[]; alCambiar: (v: T) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 0', borderBottom: '1px solid var(--hairline)' }}>
+      <span style={{ font: '500 17px var(--font-display)', color: 'var(--ink)' }}>{texto}</span>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${opciones.length}, minmax(0, 1fr))`, gap: 6 }}>
+        {opciones.map((o) => (
+          <button key={String(o.valor)} type="button" aria-pressed={valor === o.valor} onClick={() => alCambiar(o.valor)}
+            className={`c-btn ${valor === o.valor ? 'c-btn--accent' : 'c-btn--outline'}`} style={{ minHeight: 36, padding: '0 6px', fontSize: 12 }}>{o.texto}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Más: biblioteca, objetivos, ajustes, tus datos y la cuenta. */
 export function MasPage() {
@@ -46,13 +61,45 @@ export function MasPage() {
         <div>
           <FilaMenu texto="Descanso por defecto" detalle="SI EL EJERCICIO NO TIENE EL SUYO"
             control={<Selector etiqueta="descanso" valor={perfil.descanso_seg} paso={15} min={30} max={600} formato={formatoReloj} alCambiar={(v) => cambiar({ descanso_seg: v })} />} />
-          <FilaMenu texto="RIR objetivo" detalle="EL QUE BUSCAN LAS SUGERENCIAS"
-            control={<Selector etiqueta="RIR objetivo" valor={perfil.rir_objetivo} min={0} max={4} alCambiar={(v) => cambiar({ rir_objetivo: v })} />} />
-          <FilaMenu texto="Sugerencias de carga" detalle={`DOBLE PROGRESIÓN · RIR ${perfil.rir_objetivo}`}
+          <FilaMenu texto="Entrenamientos por semana" detalle={`OBJETIVO · LA RACHA PIDE ${Math.max(1, perfil.objetivo_semanal - 2)}`}
+            control={<Selector etiqueta="entrenamientos por semana" valor={perfil.objetivo_semanal} min={1} max={7} alCambiar={(v) => cambiar({ objetivo_semanal: v })} />} />
+        </div>
+
+        <span className="c-label">SUGERENCIA DE CARGA</span>
+        <div>
+          <FilaMenu texto="Sugerencias" detalle={`DOBLE PROGRESIÓN · RIR ${perfil.rir_objetivo}`}
             control={<Interruptor etiqueta="Sugerencias de carga" activo={perfil.sugerencias} alCambiar={(v) => cambiar({ sugerencias: v })} />} />
-          <FilaMenu texto="Aviso de estancamiento" detalle="3 SESIONES SIN SUBIR EL 1RM"
+          <div style={{ opacity: perfil.sugerencias ? 1 : 0.45, pointerEvents: perfil.sugerencias ? undefined : 'none' }}>
+            <FilaMenu texto="RIR objetivo" detalle="EL QUE BUSCAN LAS SUGERENCIAS"
+              control={<Selector etiqueta="RIR objetivo" valor={perfil.rir_objetivo} min={0} max={4} alCambiar={(v) => cambiar({ rir_objetivo: v })} />} />
+            <FilaMenu texto="Repeticiones mínimas" detalle="EJERCICIOS NUEVOS"
+              control={<Selector etiqueta="repeticiones mínimas por defecto" valor={perfil.sug_reps_min} min={1} max={perfil.sug_reps_max - 1} alCambiar={(v) => cambiar({ sug_reps_min: v })} />} />
+            <FilaMenu texto="Repeticiones máximas" detalle="EJERCICIOS NUEVOS"
+              control={<Selector etiqueta="repeticiones máximas por defecto" valor={perfil.sug_reps_max} min={perfil.sug_reps_min + 1} max={50} alCambiar={(v) => cambiar({ sug_reps_max: v })} />} />
+            <Opciones texto="Subir carga cuando llegue al máximo" valor={perfil.sug_subir} alCambiar={(v) => cambiar({ sug_subir: v })}
+              opciones={[{ valor: 'primera', texto: 'LA 1.ª SERIE' }, { valor: 'todas', texto: 'TODAS' }]} />
+            <Opciones texto="Bajar carga si no llega al mínimo" valor={perfil.sug_bajar} alCambiar={(v) => cambiar({ sug_bajar: v })}
+              opciones={[{ valor: 1, texto: '1 SERIE' }, { valor: 2, texto: '2 SERIES' }, { valor: 0, texto: 'TODAS' }]} />
+          </div>
+        </div>
+
+        <span className="c-label">AVISO DE ESTANCAMIENTO</span>
+        <div>
+          <FilaMenu texto="Aviso de estancamiento" detalle="DURANTE EL ENTRENAMIENTO"
             control={<Interruptor etiqueta="Aviso de estancamiento" activo={perfil.aviso_estancamiento} alCambiar={(v) => cambiar({ aviso_estancamiento: v })} />} />
-          <FilaMenu texto="Pantalla encendida" detalle="DURANTE EL ENTRENO"
+          <div style={{ opacity: perfil.aviso_estancamiento ? 1 : 0.45, pointerEvents: perfil.aviso_estancamiento ? undefined : 'none' }}>
+            <FilaMenu texto="Sesiones sin mejorar" detalle="ANTES DE AVISAR"
+              control={<Selector etiqueta="sesiones sin mejorar" valor={perfil.estanc_sesiones} min={2} max={6} alCambiar={(v) => cambiar({ estanc_sesiones: v })} />} />
+            <Opciones texto="Qué cuenta como mejora" valor={perfil.estanc_metrica} alCambiar={(v) => cambiar({ estanc_metrica: v })}
+              opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'carga', texto: 'CARGA MÁX.' }, { valor: 'tonelaje', texto: 'TONELAJE' }]} />
+            <FilaMenu texto="Mejora mínima" detalle="POR DEBAJO NO CUENTA COMO MEJORA"
+              control={<Selector etiqueta="mejora mínima" valor={Number(perfil.estanc_minimo)} paso={0.5} min={0} max={10} formato={(v) => `${String(v).replace('.', ',')} %`} alCambiar={(v) => cambiar({ estanc_minimo: v })} />} />
+          </div>
+        </div>
+
+        <span className="c-label">PANTALLA</span>
+        <div>
+          <FilaMenu texto="Pantalla encendida" detalle="DURANTE EL ENTRENAMIENTO"
             control={<Interruptor etiqueta="Pantalla encendida" activo={perfil.pantalla_encendida} alCambiar={(v) => cambiar({ pantalla_encendida: v })} />} />
         </div>
 
@@ -69,6 +116,13 @@ export function MasPage() {
           {supabaseConfigurado ? (
             <>
               <FilaMenu texto="Sincronización" control={<span className="c-row__meta">{estadoSync}</span>} />
+              {sync.tipo === 'error' ? (
+                <div style={{ padding: '10px 12px', border: '1px solid var(--drop)', margin: '4px 0 8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span className="c-label" style={{ color: 'var(--drop)' }}>MOTIVO DEL ERROR · {sync.pendientes} CAMBIOS PENDIENTES</span>
+                  <span style={{ font: '400 13px/1.4 var(--font-mono)', color: 'var(--ink)', wordBreak: 'break-word', userSelect: 'text' }}>{sync.mensaje}</span>
+                  <button type="button" className="c-label" onClick={() => void sincronizar()} style={{ background: 'none', border: 0, padding: '8px 0', textAlign: 'left', color: 'var(--accent-light)' }}>REINTENTAR AHORA →</button>
+                </div>
+              ) : null}
               <FilaMenu texto="Correo" control={<span className="c-row__meta">{sesion?.user.email?.toUpperCase() ?? '—'}</span>} />
               <FilaMenu texto="Cerrar sesión" alPulsar={() => setConfirmarSalir(true)} />
             </>
