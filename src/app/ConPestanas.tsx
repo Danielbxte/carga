@@ -10,12 +10,37 @@ import { MasPage } from '../secciones/mas/MasPage.tsx';
 
 const PESTAÑAS = ['/', '/calendario', '/progreso', '/mas'];
 const PAGINAS = [InicioPage, CalendarioPage, ProgresoPage, MasPage];
+/** Desplazamiento vertical de cada pestaña: se conserva al entrar en un detalle y volver. */
+const desplazamientos = [0, 0, 0, 0];
+
+/** Alto real de la pantalla en una variable CSS. iOS a veces da un alto erróneo justo al abrir la app
+    y lo corrige después sin avisar, así que se vuelve a medir unas cuantas veces al principio. */
+function useAltoPantalla() {
+  useLayoutEffect(() => {
+    const medir = () => document.documentElement.style.setProperty('--alto-app', `${window.innerHeight}px`);
+    medir();
+    const tiempos = [50, 150, 300, 600, 1000, 1600, 2500].map((t) => setTimeout(medir, t));
+    window.addEventListener('resize', medir);
+    window.addEventListener('orientationchange', medir);
+    window.addEventListener('pageshow', medir);
+    window.visualViewport?.addEventListener('resize', medir);
+    document.addEventListener('visibilitychange', medir);
+    return () => {
+      tiempos.forEach(clearTimeout);
+      window.removeEventListener('resize', medir);
+      window.removeEventListener('orientationchange', medir);
+      window.removeEventListener('pageshow', medir);
+      window.visualViewport?.removeEventListener('resize', medir);
+      document.removeEventListener('visibilitychange', medir);
+    };
+  }, []);
+}
 
 /**
  * Marco de las cuatro secciones. Las cuatro páginas están una al lado de otra en un carril
  * con desplazamiento horizontal nativo y «imán» (scroll-snap): al deslizar, la página actual
  * sale y la siguiente entra a la vez, con la suavidad de iOS. Cada página tiene su propio
- * desplazamiento vertical, y la barra de pestañas y el aviso de sincronización quedan fijos abajo.
+ * desplazamiento vertical, y la barra de pestañas y el aviso de sincronización quedan abajo, fuera del carril.
  */
 export function ConPestanas() {
   const estado = useEstadoSync();
@@ -23,10 +48,11 @@ export function ConPestanas() {
   const { pathname } = useLocation();
   const carril = useRef<HTMLDivElement>(null);
   const barra = useRef<HTMLDivElement>(null);
-  const pie = useRef<HTMLDivElement>(null);
+  const paginas = useRef<(HTMLElement | null)[]>([]);
   const indice = Math.max(0, PESTAÑAS.indexOf(pathname));
   const desdeDeslizar = useRef(false);
   const [listo, setListo] = useState(false);
+  useAltoPantalla();
 
   // Posición inicial sin animación
   useLayoutEffect(() => {
@@ -35,15 +61,37 @@ export function ConPestanas() {
     c.scrollLeft = indice * c.clientWidth;
     barra.current?.style.setProperty('--progreso', String(indice));
     setListo(true);
+    // Al abrir, recoloca el carril un par de veces cuando iOS ya ha corregido el alto (lo que antes hacía deslizar)
+    const recolocar = () => { c.scrollLeft = PESTAÑAS.indexOf(window.location.hash.slice(1).split('?')[0] || '/') * c.clientWidth; };
+    const tiempos = [100, 400, 1000].map((t) => setTimeout(recolocar, t));
+    return () => tiempos.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // El contenido deja al final el hueco que ocupa el pie fijo (barra + aviso), para que nada quede tapado
-  useEffect(() => {
-    const p = pie.current, c = carril.current;
-    if (!p || !c) return;
-    const ro = new ResizeObserver(() => c.style.setProperty('--alto-pie', `${p.offsetHeight + 12}px`));
-    ro.observe(p);
-    return () => ro.disconnect();
+  // Cada pestaña vuelve a la altura en la que la dejaste. Los datos llegan un instante después de montar,
+  // así que se reintenta mientras la página crece, hasta llegar o hasta que toques la pantalla.
+  useLayoutEffect(() => {
+    const limpiezas: (() => void)[] = [];
+    paginas.current.forEach((p, i) => {
+      if (!p) return;
+      const guardar = () => { desplazamientos[i] = p.scrollTop; };
+      const objetivo = desplazamientos[i];
+      if (objetivo > 0) {
+        p.scrollTop = objetivo;
+        if (Math.abs(p.scrollTop - objetivo) > 1) {
+          const contenido = p.firstElementChild;
+          let hecho = false;
+          const parar = () => { hecho = true; ro.disconnect(); clearTimeout(t); };
+          const ro = new ResizeObserver(() => { if (!hecho) { p.scrollTop = objetivo; if (Math.abs(p.scrollTop - objetivo) <= 1) parar(); } });
+          if (contenido) ro.observe(contenido);
+          const t = setTimeout(parar, 2500);
+          p.addEventListener('touchstart', parar, { once: true, passive: true });
+          limpiezas.push(parar);
+        }
+      }
+      p.addEventListener('scroll', guardar, { passive: true });
+      limpiezas.push(() => p.removeEventListener('scroll', guardar));
+    });
+    return () => limpiezas.forEach((f) => f());
   }, []);
 
   // Al tocar una pestaña (cambia la ruta), el carril se desliza hasta ella
@@ -79,17 +127,17 @@ export function ConPestanas() {
   }, [navegar]);
 
   return (
-    <div style={{ height: '100dvh', overflow: 'hidden', position: 'relative' }}>
+    <div className="marco">
       <div ref={carril} className="carril">
         {PAGINAS.map((Pagina, i) => (
-          <section key={PESTAÑAS[i]} className="carril__pagina" aria-hidden={i !== indice} inert={i !== indice ? true : undefined}>
+          <section key={PESTAÑAS[i]} ref={(el) => { paginas.current[i] = el; }} className="carril__pagina" aria-hidden={i !== indice} inert={i !== indice ? true : undefined}>
             <div className="pantalla">
               <Pagina />
             </div>
           </section>
         ))}
       </div>
-      <div ref={pie} className="pie-fijo">
+      <div className="pie">
         {estado.tipo !== 'al-dia' ? (
           <div style={{ padding: '8px 20px', background: 'var(--ground)' }}>
             {estado.tipo === 'sin-conexion' ? <Aviso tipo="sin-conexion" texto={`SIN CONEXIÓN · ${estado.pendientes} CAMBIOS GUARDADOS EN EL MÓVIL`} /> : null}

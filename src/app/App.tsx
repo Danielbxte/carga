@@ -11,6 +11,7 @@ import { MusculoPage } from '../secciones/progreso/MusculoPage.tsx';
 import { BibliotecaPage } from '../secciones/mas/BibliotecaPage.tsx';
 import { FichaPage } from '../secciones/mas/FichaPage.tsx';
 import { ObjetivosPage } from '../secciones/mas/ObjetivosPage.tsx';
+import { RutinasPage } from '../secciones/mas/RutinasPage.tsx';
 
 /**
  * Rutas de la app. Se usa HashRouter (…/carga/#/progreso) porque GitHub Pages
@@ -27,16 +28,18 @@ export function App() {
     if (sesion) return arrancarSincronizacion();
   }, [sesion]);
 
-  // Cuando ya se sabe si hay sesión, se desvanece la pantalla de arranque (mínimo ~0,75 s desde que se abrió)
+  // Cuando ya se sabe si hay sesión, el logo hace el «pop» de salida y la pantalla de arranque se desvanece.
+  // Se espera a que haya terminado el «pop» de entrada y se vea un momento (mínimo ~1,1 s desde que se abrió).
   useEffect(() => {
     if (sesion === undefined) return;
     const el = document.getElementById('arranque');
     if (!el) return;
+    let quitar: ReturnType<typeof setTimeout>;
     const t = setTimeout(() => {
-      el.style.opacity = '0';
-      setTimeout(() => el.remove(), 480);
-    }, Math.max(0, 750 - performance.now()));
-    return () => clearTimeout(t);
+      el.classList.add('sale');
+      quitar = setTimeout(() => el.remove(), 750);
+    }, Math.max(0, 1100 - performance.now()));
+    return () => { clearTimeout(t); clearTimeout(quitar); };
   }, [sesion]);
 
   if (sesion === undefined) return <div className="pantalla" aria-busy="true" />;
@@ -61,6 +64,7 @@ export function App() {
           <Route path="/entreno/resumen/:id" element={<ResumenPage />} />
           <Route path="/calendario/:id" element={<DiaPage />} />
           <Route path="/progreso/musculo/:id" element={<MusculoPage />} />
+          <Route path="/mas/rutinas" element={<RutinasPage />} />
           <Route path="/mas/biblioteca" element={<BibliotecaPage />} />
           <Route path="/mas/ejercicio/:id" element={<FichaPage />} />
           <Route path="/mas/objetivos" element={<ObjetivosPage />} />
