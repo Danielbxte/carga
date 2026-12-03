@@ -4,6 +4,7 @@ import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, type Intensidad } from '../.
 import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, ultimaVez } from '../../dominio/index.ts';
 import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, usePerfil } from '../../datos/index.ts';
 import { reabrirEntreno, valorarEntreno } from './acciones.ts';
+import { rutinaDesdeEntreno } from '../inicio/acciones.ts';
 
 const toneladas = (kg: number) => `${formatear(Math.round(kg / 100) / 10)} t`;
 
@@ -23,6 +24,9 @@ export function ResumenPage() {
   const [dificultad, setDificultad] = useState<number | null>(null);
   const [tocado, setTocado] = useState<number | null>(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
+  const [nombreRutina, setNombreRutina] = useState('');
+  const [guardada, setGuardada] = useState<{ id: string; nombre: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
 
   const fila = filas.find((f) => f.id === id);
   const datos = useMemo(() => {
@@ -134,6 +138,25 @@ export function ResumenPage() {
             );
           }) : null}
         </section>
+
+        {/* Entreno libre: se puede guardar como rutina propia */}
+        {guardada ? (
+          <div className="cabecera__fila" style={{ minHeight: 44, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }}>
+            <span className="c-label" style={{ color: 'var(--ink)' }}>✓ GUARDADO COMO «{guardada.nombre.toUpperCase()}»</span>
+            <button type="button" className="c-label" onClick={() => navegar(`/rutina/${guardada.id}`)} style={{ background: 'none', border: 0, padding: '12px 0', color: 'var(--accent-light)', cursor: 'pointer' }}>VER RUTINA →</button>
+          </div>
+        ) : !fila.rutina_id && datos.ejercicios.length ? (
+          <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }} onClick={(e) => e.stopPropagation()}>
+            <span className="c-label">GUARDAR COMO RUTINA · MISMOS EJERCICIOS Y SERIES</span>
+            <input className="c-field" placeholder="Nombre de la rutina" value={nombreRutina} onChange={(e) => setNombreRutina(e.target.value)}
+              style={{ textAlign: 'left', padding: '0 12px', fontWeight: 400 }} />
+            <Boton variante="contorno" disabled={guardando || !nombreRutina.trim()} onClick={async () => {
+              setGuardando(true);
+              try { const nombreFinal = nombreRutina.trim(); setGuardada({ id: await rutinaDesdeEntreno(fila.id, nombreFinal), nombre: nombreFinal }); }
+              finally { setGuardando(false); }
+            }}>Guardar como rutina</Boton>
+          </section>
+        ) : null}
 
         <Boton variante="principal" onClick={() => navegar('/', { replace: true })}>Ir al inicio</Boton>
       </div>
