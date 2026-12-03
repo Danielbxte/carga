@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { indexar, puntuar, type Indice } from '../../dominio/index.ts';
-import { db, useEjerciciosFilas, useMusculos, type Musculo, type TipoCarga } from '../../datos/index.ts';
+import { db, useEjerciciosFilas, useMusculos, usePerfil, type Musculo, type TipoCarga } from '../../datos/index.ts';
 import { fichaNueva, GRUPOS, guardarFicha } from '../mas/acciones.ts';
 
 /**
@@ -155,17 +155,20 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
 /** Alta rápida: nombre, músculo principal y tipo de carga. El resto se completa luego en su ficha. */
 function CrearRapido({ nombreInicial, alCrear, alCancelar }: { nombreInicial: string; alCrear: (id: string) => void; alCancelar: () => void }) {
   const musculos = useMusculos();
+  const perfil = usePerfil();
+  const existentes = useEjerciciosFilas();
   const [nombre, setNombre] = useState(nombreInicial.trim().replace(/^./, (c) => c.toUpperCase()));
   const [musculoId, setMusculoId] = useState<number | null>(null);
   const [carga, setCarga] = useState<TipoCarga>('maquina');
   const [guardando, setGuardando] = useState(false);
-  const listo = nombre.trim().length > 1 && musculoId !== null;
+  const repetido = existentes.some((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase());
+  const listo = nombre.trim().length > 1 && musculoId !== null && !repetido;
 
   const crear = async () => {
     if (!listo || guardando) return;
     setGuardando(true);
     const m = musculos.find((x) => x.id === musculoId)!;
-    const ficha = { ...fichaNueva(), nombre: nombre.trim(), grupo: m.grupo, tipo_carga: carga, peso_corporal: carga === 'peso_corporal' };
+    const ficha = { ...fichaNueva(perfil.sug_reps_min, perfil.sug_reps_max), nombre: nombre.trim(), grupo: m.grupo, tipo_carga: carga, peso_corporal: carga === 'peso_corporal' };
     await guardarFicha(ficha, [{ musculo_id: m.id, rol: 'principal', factor: 1, seccion_id: null }], []);
     alCrear(ficha.id);
   };
@@ -199,7 +202,7 @@ function CrearRapido({ nombreInicial, alCrear, alCancelar }: { nombreInicial: st
       <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 8, marginTop: 'auto' }}>
         <button type="button" className="c-btn c-btn--outline" onClick={alCancelar}>Volver</button>
         <button type="button" className="c-btn c-btn--accent" disabled={!listo || guardando} onClick={() => void crear()}>
-          {musculoId === null ? 'Elige el músculo principal' : 'Crear y añadir'}
+          {repetido ? 'Ya existe uno con ese nombre' : musculoId === null ? 'Elige el músculo principal' : 'Crear y añadir'}
         </button>
       </div>
     </div>

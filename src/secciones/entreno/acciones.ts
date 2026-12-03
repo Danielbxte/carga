@@ -1,5 +1,5 @@
 import { hoyLocal, ultimaVez, type Entreno } from '../../dominio/index.ts';
-import { db, guardar, nuevoId, pedirSincronizacion, type Borrador } from '../../datos/index.ts';
+import { borrar, db, guardar, nuevoId, pedirSincronizacion, type Borrador } from '../../datos/index.ts';
 
 /**
  * Acciones del entreno. El entreno en curso vive en un borrador del móvil
@@ -22,7 +22,7 @@ export function seriesIniciales(entrenos: Entreno[], ejercicioId: string, planif
 export async function iniciarEntreno(rutinaId: string | null, entrenos: Entreno[]): Promise<void> {
   const existente = await db.borrador.get('actual');
   if (existente) return; // ya hay uno en curso: se continúa
-  let nombre = 'Entreno libre', codigo = '';
+  let nombre = 'Entrenamiento libre', codigo = '';
   let lineas: { ejercicio_id: string; series?: number | null }[] = [];
   if (rutinaId) {
     const rutina = await db.rutinas.get(rutinaId);
@@ -75,11 +75,14 @@ export async function terminarEntreno(b: Borrador, pesoCorporal: number | null):
   });
   const fin = new Date();
   await db.transaction('rw', [db.entrenos, db.entreno_ejercicios, db.series, db.borrador], async () => {
-    await guardar('entrenos', [{ id: b.id, rutina_id: b.rutina_id, nombre: b.nombre, fecha: hoyLocal(new Date(b.inicio)), inicio: new Date(b.inicio).toISOString(), fin: fin.toISOString(), tipo: 'completo', calidad: null, dificultad: null }]);
+    // borrado: null por si es un entrenamiento reabierto desde el resumen
+    await guardar('entrenos', [{ id: b.id, rutina_id: b.rutina_id, nombre: b.nombre, fecha: hoyLocal(new Date(b.inicio)), inicio: new Date(b.inicio).toISOString(), fin: fin.toISOString(), tipo: 'completo', calidad: null, dificultad: null, borrado: null }]);
     await guardar('entreno_ejercicios', filasEjercicio);
     await guardar('series', filasSerie);
     await db.borrador.delete('actual');
   });
+  // Copia exacta del borrador, para poder volver al entrenamiento desde el resumen
+  await db.meta.put({ clave: 'ultimo_borrador', valor: JSON.stringify(b) });
   pedirSincronizacion(500);
   return b.id;
 }
@@ -89,5 +92,42 @@ export async function valorarEntreno(id: string, calidad: number | null, dificul
   const e = await db.entrenos.get(id);
   if (!e) return;
   await guardar('entrenos', [{ ...e, calidad, dificultad }]);
+  pedirSincronizacion(500);
+}
+
+/**
+ * «Volver al entrenamiento» desde el resumen: deshace lo guardado y recupera el borrador
+ * tal como estaba (con las series sin completar). Si no hay copia, lo rehace con lo guardado.
+ */
+export async function reabrirEntreno(id: string): Promise<void> {
+  const entreno = await db.entrenos.get(id);
+  if (!entreno || (await db.borrador.get('actual'))) return;
+  const hechos = (await db.entreno_ejercicios.where('entreno_id').equals(id).toArray()).filter((h) => !h.borrado).sort((a, b) => a.orden - b.orden);
+  const series = (await db.series.where('entreno_ejercicio_id').anyOf(hechos.map((h) => h.id)).toArray()).filter((x) => !x.borrado);
+
+  let borrador: Borrador | null = null;
+  const copia = await db.meta.get('ultimo_borrador');
+  if (copia) {
+    const b = JSON.parse(copia.valor) as Borrador;
+    if (b.id === id) borrador = { ...b, fin_descanso: null };
+  }
+  if (!borrador) {
+    const texto = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
+    borrador = {
+      clave: 'actual', id, rutina_id: entreno.rutina_id, nombre: entreno.nombre, codigo: '',
+      inicio: entreno.inicio ? Date.parse(entreno.inicio) : Date.now(), activo: 0, usarSugerencia: {}, fin_descanso: null,
+      ejercicios: hechos.map((h) => ({
+        ejercicio_id: h.ejercicio_id,
+        series: series.filter((x) => x.entreno_ejercicio_id === h.id).sort((a, b) => a.orden - b.orden)
+          .map((x) => ({ kg: texto(Number(x.kg)), reps: String(x.reps), rir: texto(x.rir), drop: x.serie_padre_id != null, hecha: true })),
+      })),
+    };
+  }
+  await db.transaction('rw', [db.entrenos, db.entreno_ejercicios, db.series, db.borrador], async () => {
+    await borrar('series', series.map((x) => x.id));
+    await borrar('entreno_ejercicios', hechos.map((h) => h.id));
+    await borrar('entrenos', [id]);
+    await db.borrador.put(borrador!);
+  });
   pedirSincronizacion(500);
 }

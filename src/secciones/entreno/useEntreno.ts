@@ -83,10 +83,15 @@ export function useEntreno() {
     return borrador.ejercicios.map((e) => {
       const ficha = fichaPorId.get(e.ejercicio_id);
       const anterior = ultimaVez(entrenos, e.ejercicio_id);
-      const reglas = { repsMin: ficha?.reps_min ?? 8, repsMax: ficha?.reps_max ?? 14, rirObjetivo: perfil.rir_objetivo };
+      const reglas = {
+        repsMin: ficha?.reps_min ?? 8, repsMax: ficha?.reps_max ?? 14, rirObjetivo: perfil.rir_objetivo,
+        subirCon: perfil.sug_subir, bajarSi: perfil.sug_bajar,
+      };
       const sugerencia = perfil.sugerencias && anterior ? sugerirEjercicio(anterior.series, reglas) : null;
-      const rms = sesionesDeEjercicio(entrenos, biblioteca, e.ejercicio_id).map((s) => s.mejorRm).filter((r): r is number => r !== null);
-      const estancado = perfil.aviso_estancamiento && estaEstancado(rms);
+      const valores = sesionesDeEjercicio(entrenos, biblioteca, e.ejercicio_id)
+        .map((x) => (perfil.estanc_metrica === 'carga' ? x.cargaMaxima : perfil.estanc_metrica === 'tonelaje' ? x.tonelaje : x.mejorRm))
+        .filter((r): r is number => r !== null);
+      const estancado = perfil.aviso_estancamiento && estaEstancado(valores, perfil.estanc_sesiones, Number(perfil.estanc_minimo));
       const usandoSugerencia = Boolean(borrador.usarSugerencia[e.ejercicio_id] && sugerencia);
       const previasNormales = anterior?.series.filter((s) => !s.esDropset) ?? [];
       let n = 0;
@@ -149,16 +154,19 @@ export function useEntreno() {
         return b;
       });
     },
-    añadirSerie: (drop: boolean) => cambiar((b) => {
+    añadirSerie: () => cambiar((b) => {
       const series = b.ejercicios[idx(b)].series;
       const ultima = [...series].reverse().find((s) => !s.drop);
-      series.push({ kg: drop ? '' : ultima?.kg ?? '', reps: '', rir: '', drop, hecha: false });
+      series.push({ kg: ultima?.kg ?? '', reps: '', rir: '', drop: false, hecha: false });
       return b;
     }),
     quitarSerie: (serie: number) => cambiar((b) => { b.ejercicios[idx(b)].series.splice(serie, 1); return b; }),
-    convertirEnDrop: (serie: number) => cambiar((b) => {
-      const s = b.ejercicios[idx(b)].series[serie];
-      if (serie > 0) { s.drop = true; s.rir = ''; }
+    /** Añade un dropset justo debajo de la serie (después de los dropsets que ya tuviera). */
+    añadirDropDebajo: (serie: number) => cambiar((b) => {
+      const series = b.ejercicios[idx(b)].series;
+      let i = serie + 1;
+      while (i < series.length && series[i].drop) i++;
+      series.splice(i, 0, { kg: '', reps: '', rir: '', drop: true, hecha: false });
       return b;
     }),
     duplicarSerie: (serie: number) => cambiar((b) => {

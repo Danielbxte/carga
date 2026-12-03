@@ -1,19 +1,27 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Boton, Cabecera, Dato, Titulo } from '../../ui/index.ts';
-import { cambioPorcentual, formatear, formatearDuracion, resumirEntreno } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas } from '../../datos/index.ts';
-import { valorarEntreno } from './acciones.ts';
+import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, type Intensidad } from '../../ui/index.ts';
+import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, ultimaVez } from '../../dominio/index.ts';
+import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos } from '../../datos/index.ts';
+import { reabrirEntreno, valorarEntreno } from './acciones.ts';
 
-/** Resumen al terminar: cifras del día, comparación con la última vez de la rutina y las dos valoraciones. */
+const toneladas = (kg: number) => `${formatear(Math.round(kg / 100) / 10)} t`;
+
+/**
+ * Resumen al terminar: cifras y variación, valoraciones (se recogen solas al responder),
+ * músculos trabajados y, desplegable, cada ejercicio serie a serie frente a la última vez.
+ */
 export function ResumenPage() {
   const { id } = useParams();
   const navegar = useNavigate();
   const biblioteca = useBiblioteca();
   const entrenos = useEntrenos();
   const filas = useEntrenosFilas();
+  const musculos = useMusculos();
   const [calidad, setCalidad] = useState<number | null>(null);
   const [dificultad, setDificultad] = useState<number | null>(null);
+  const [tocado, setTocado] = useState<number | null>(null);
+  const [verEjercicios, setVerEjercicios] = useState(false);
 
   const fila = filas.find((f) => f.id === id);
   const datos = useMemo(() => {
@@ -21,75 +29,153 @@ export function ResumenPage() {
     const entreno = entrenos.find((e) => e.id === id);
     if (!entreno) return null;
     const resumen = resumirEntreno(entreno, biblioteca);
+    const otros = entrenos.filter((e) => e.id !== id && e.fecha <= entreno.fecha);
     const previa = fila.rutina_id
       ? filas.filter((f) => f.rutina_id === fila.rutina_id && f.id !== fila.id && f.tipo === 'completo' && (f.inicio ?? '') < (fila.inicio ?? '')).at(-1)
       : undefined;
     const entrenoPrevio = previa ? entrenos.find((e) => e.id === previa.id) : undefined;
     const anterior = entrenoPrevio ? resumirEntreno(entrenoPrevio, biblioteca) : null;
-    return { entreno, resumen, anterior };
+
+    // Series por músculo en este entrenamiento: directo (factor 1) o solo indirecto
+    const series = new Map<number, number>();
+    const directo = new Set<number>();
+    for (const h of entreno.ejercicios) {
+      const ej = biblioteca.get(h.ejercicioId);
+      if (!ej) continue;
+      const n = h.series.filter((s) => !s.esDropset).length;
+      for (const [m, f] of contribucion(ej)) {
+        series.set(m, (series.get(m) ?? 0) + n * f);
+        if (f >= 1) directo.add(m);
+      }
+    }
+    const intensidad = new Map<number, Intensidad>([...series.keys()].map((m) => [m, directo.has(m) ? 'fuerte' : 'suave']));
+
+    const ejercicios = entreno.ejercicios.map((h) => ({ h, previa: ultimaVez(otros, h.ejercicioId) }));
+    return { entreno, resumen, anterior, series, intensidad, ejercicios };
   }, [biblioteca, entrenos, fila, filas, id]);
 
   if (!fila || !datos) return <div className="pantalla" aria-busy="true" />;
-  const { entreno, resumen, anterior } = datos;
+  const { resumen, anterior } = datos;
   const nombre = (ejercicioId: string) => biblioteca?.get(ejercicioId)?.nombre ?? 'Ejercicio';
   const cambio = anterior ? cambioPorcentual(resumen.tonelaje, anterior.tonelaje) : null;
+  const musculoTocado = musculos.find((m) => m.id === tocado);
 
-  const terminar = async () => {
-    if (calidad !== null || dificultad !== null) await valorarEntreno(fila.id, calidad, dificultad);
-    navegar('/', { replace: true });
-  };
+  const valorar = (c: number | null, d: number | null) => { setCalidad(c); setDificultad(d); void valorarEntreno(fila.id, c, d); };
+  const volver = async () => { await reabrirEntreno(fila.id); navegar('/entreno', { replace: true }); };
 
   return (
-    <div className="pantalla">
-      <Cabecera izquierda="ENTRENO TERMINADO" derecha={resumen.duracion !== null ? formatearDuracion(resumen.duracion) : undefined}>
+    <div className="pantalla" onClick={() => setTocado(null)}>
+      <Cabecera izquierda="VOLVER AL ENTRENAMIENTO" alVolver={() => void volver()} derecha={resumen.duracion !== null ? formatearDuracion(resumen.duracion) : undefined}>
+        <span className="c-label">ENTRENAMIENTO TERMINADO</span>
         <Titulo>{fila.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
           <Dato valor={String(resumen.series)} etiqueta="SERIES" tono="cabecera" />
-          <Dato valor={String(resumen.reps)} etiqueta="REPS" tono="cabecera" />
-          <Dato valor={formatear(Math.round(resumen.tonelaje))} etiqueta="KG TOTALES" tono="cabecera" />
+          <Dato valor={String(resumen.reps)} etiqueta="REPETICIONES" tono="cabecera" />
+          <Dato valor={toneladas(resumen.tonelaje)} etiqueta="VOLUMEN DE CARGA" tono="cabecera" />
         </div>
       </Cabecera>
 
       <div className="pantalla__contenido">
         {cambio !== null ? (
-          <Dato valor={`${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${Math.abs(cambio)} %`} etiqueta="TONELAJE FRENTE A LA ÚLTIMA VEZ" tono={cambio > 0 ? 'sube' : cambio < 0 ? 'baja' : 'normal'} />
+          <Dato valor={`${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${Math.abs(cambio)} %`} etiqueta="VOLUMEN FRENTE A LA ÚLTIMA VEZ" tono={cambio > 0 ? 'sube' : cambio < 0 ? 'baja' : 'normal'} />
         ) : null}
 
-        <div>
-          {entreno.ejercicios.map((h) => {
-            const normales = h.series.filter((s) => !s.esDropset);
-            const drops = h.series.length - normales.length;
-            const mejor = normales.reduce((m, s) => (s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps) ? s : m), normales[0] ?? h.series[0]);
+        <Valoracion etiqueta="CALIDAD" pregunta="¿QUÉ TAL HA IDO?" valor={calidad} alResponder={(v) => valorar(v, dificultad)} />
+        <Valoracion etiqueta="DIFICULTAD" pregunta="¿CUÁNTO TE HA COSTADO?" valor={dificultad} alResponder={(v) => valorar(calidad, v)} />
+
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="cabecera__fila"><h2 className="subtitulo">Músculos trabajados</h2><span className="c-label">TOCA UNA ZONA</span></div>
+          <MapaCuerpo intensidad={datos.intensidad} leyenda={['DIRECTO', 'INDIRECTO']} seleccionado={tocado} alTocar={(m) => setTocado(m === tocado ? null : m)} />
+          {musculoTocado ? (
+            <div className="c-row" style={{ borderTop: '1px solid var(--hairline)' }} onClick={(e) => e.stopPropagation()}>
+              <span>{musculoTocado.nombre}</span>
+              <span className="c-row__meta">{datos.series.get(musculoTocado.id) ? `${formatear(Math.round(datos.series.get(musculoTocado.id)! * 100) / 100)} SERIES HOY` : 'SIN SERIES HOY'}</span>
+            </div>
+          ) : null}
+        </section>
+
+        <section>
+          <button type="button" aria-expanded={verEjercicios} onClick={() => setVerEjercicios(!verEjercicios)} className="c-row"
+            style={{ width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)' }}>
+            <span className="c-label" style={{ color: 'var(--ink)' }}>VER EJERCICIOS</span><span className="c-row__meta">{datos.ejercicios.length} {verEjercicios ? '−' : '+'}</span>
+          </button>
+          {verEjercicios ? datos.ejercicios.map(({ h, previa }, i) => {
+            const previas = previa?.series.filter((s) => !s.esDropset) ?? [];
+            let n = 0;
             return (
-              <div key={h.ejercicioId} className="c-row">
-                <span>{nombre(h.ejercicioId)}</span>
-                <span className="c-row__meta">{normales.length} × {mejor ? `${formatear(mejor.kg)} KG · ${mejor.reps}` : '—'}{drops ? ` + ${drops} DROP` : ''}</span>
+              <div key={`${h.ejercicioId}-${i}`} style={{ padding: '12px 0', borderBottom: '1px solid var(--hairline)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ font: '500 17px var(--font-display)', color: 'var(--ink)' }}>{String(i + 1).padStart(2, '0')}&nbsp;&nbsp;{nombre(h.ejercicioId)}</span>
+                {h.series.map((s, j) => {
+                  const drop = !!s.esDropset;
+                  const p = drop ? undefined : previas[n];
+                  const etiqueta = drop ? 'DROP' : String(++n).padStart(2, '0');
+                  const dKg = drop || !p ? null : diferencia('kg', s.kg, p.kg);
+                  const dReps = drop || !p ? null : diferencia('reps', s.reps, p.reps);
+                  return (
+                    <div key={j} style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) auto', alignItems: 'baseline', gap: 8 }}>
+                      <span className="c-label" style={{ color: drop ? 'var(--drop)' : undefined }}>{etiqueta}</span>
+                      <span style={{ font: '500 16px var(--font-display)', color: 'var(--ink)' }}>
+                        {s.kg < 0 ? '−' : ''}{formatear(s.kg)} kg × {s.reps}{s.rir != null ? <span className="c-label"> @{s.rir}</span> : null}
+                      </span>
+                      <span className="c-label" style={{ display: 'flex', gap: 8 }}>
+                        {drop ? null : !p ? <span className="c-up">SERIE AÑADIDA</span> : (
+                          <>
+                            <Cambio d={dKg!} />
+                            <Cambio d={dReps!} sufijo={dReps!.texto === '=' ? '' : Math.abs(s.reps - p.reps) === 1 ? ' REP' : ' REPS'} />
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             );
-          })}
-        </div>
+          }) : null}
+        </section>
 
-        <Puntuacion etiqueta="¿QUÉ TAL HA IDO? · CALIDAD" valor={calidad} alCambiar={setCalidad} />
-        <Puntuacion etiqueta="¿CUÁNTO TE HA COSTADO? · DIFICULTAD" valor={dificultad} alCambiar={setDificultad} />
-
-        <Boton variante="principal" onClick={() => void terminar()}>{calidad !== null || dificultad !== null ? 'Guardar y salir' : 'Salir sin valorar'}</Boton>
+        <Boton variante="principal" onClick={() => navegar('/', { replace: true })}>Ir al inicio</Boton>
       </div>
     </div>
   );
 }
 
-function Puntuacion({ etiqueta, valor, alCambiar }: { etiqueta: string; valor: number | null; alCambiar: (v: number | null) => void }) {
+function Cambio({ d, sufijo = '' }: { d: { texto: string; signo: string }; sufijo?: string }) {
+  if (d.texto === '=') return <span>=</span>;
+  return <span className={d.signo === 'sube' ? 'c-up' : d.signo === 'baja' ? 'c-down' : ''}>{d.texto}{sufijo}</span>;
+}
+
+/**
+ * Pregunta del 1 al 10. Al responder se comprime, muestra «✓» con la nota y desaparece.
+ */
+function Valoracion({ etiqueta, pregunta, valor, alResponder }: { etiqueta: string; pregunta: string; valor: number | null; alResponder: (v: number) => void }) {
+  const [fase, setFase] = useState<'pregunta' | 'hecha' | 'fuera' | 'oculta'>(valor === null ? 'pregunta' : 'oculta');
+  useEffect(() => {
+    if (fase === 'hecha') { const t = setTimeout(() => setFase('fuera'), 900); return () => clearTimeout(t); }
+    if (fase === 'fuera') { const t = setTimeout(() => setFase('oculta'), 380); return () => clearTimeout(t); }
+  }, [fase]);
+  if (fase === 'oculta') return null;
+  const recogida = fase !== 'pregunta';
   return (
-    <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <legend className="c-label" style={{ paddingBottom: 8 }}>{etiqueta}</legend>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', gap: 4 }}>
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-          <button key={n} type="button" aria-pressed={valor === n} onClick={() => alCambiar(valor === n ? null : n)}
-            className={`c-btn ${valor === n ? 'c-btn--accent' : 'c-btn--secondary'}`} style={{ minHeight: 44, padding: 0, fontSize: 16 }}>
-            {n}
-          </button>
-        ))}
-      </div>
-    </fieldset>
+    <div onClick={(e) => e.stopPropagation()} style={{
+      overflow: 'hidden', transition: 'max-height 360ms var(--ease-ios), opacity 360ms var(--ease-ios), margin 360ms var(--ease-ios)',
+      maxHeight: fase === 'fuera' ? 0 : recogida ? 44 : 120, opacity: fase === 'fuera' ? 0 : 1, marginBottom: fase === 'fuera' ? -16 : 0,
+    }}>
+      {recogida ? (
+        <div className="cabecera__fila" style={{ minHeight: 44, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }}>
+          <span className="c-label" style={{ color: 'var(--ink)' }}>{etiqueta} {valor}</span>
+          <span style={{ color: 'var(--accent-light)', font: '500 18px var(--font-display)' }}>✓</span>
+        </div>
+      ) : (
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <legend className="c-label" style={{ paddingBottom: 8 }}>{pregunta} · {etiqueta}</legend>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', gap: 4 }}>
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" onClick={() => { alResponder(n); setFase('hecha'); }}
+                className="c-btn c-btn--secondary" style={{ minHeight: 44, padding: 0, fontSize: 16 }}>{n}</button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </div>
   );
 }
