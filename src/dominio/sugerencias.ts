@@ -1,11 +1,15 @@
 import type { Serie } from './tipos.ts';
 
-export type Accion = 'aumentar-carga' | 'mas-reps' | 'mantener' | 'repetir';
+export type Accion = 'aumentar-carga' | 'mas-reps' | 'mantener' | 'repetir' | 'bajar-carga';
 
 export interface ReglasProgresion {
   repsMin: number;
   repsMax: number;
   rirObjetivo: number;
+  /** Cuándo proponer subir: si la primera serie llega al tope, o solo si llegan todas. */
+  subirCon?: 'primera' | 'todas';
+  /** Series por debajo del mínimo para proponer bajar: 1, 2 o 0 = todas. */
+  bajarSi?: number;
 }
 
 export interface SugerenciaSerie {
@@ -46,15 +50,29 @@ export interface SugerenciaEjercicio {
   series: SugerenciaSerie[];
 }
 
-/** Sugerencia del recuadro «Sugerido para hoy» con las series normales (sin dropsets) de la vez anterior. */
+/**
+ * Sugerencia del recuadro «Sugerido para hoy» con las series normales (sin dropsets) de la vez anterior.
+ * Bajar carga manda sobre subir; subir depende de `subirCon`.
+ */
 export function sugerirEjercicio(seriesAnteriores: Serie[], reglas: ReglasProgresion): SugerenciaEjercicio | null {
   const normales = seriesAnteriores.filter((s) => !s.esDropset);
   if (normales.length === 0) return null;
-  const series = normales.map((s) => sugerirSerie(s, reglas));
-  const titulo = series.some((s) => s.accion === 'aumentar-carga')
-    ? 'Aumentar carga'
-    : series.every((s) => s.accion === 'repetir')
-      ? 'Repetir'
-      : 'Mantener carga · +reps';
+  const subirCon = reglas.subirCon ?? 'primera';
+  const bajarSi = reglas.bajarSi ?? 0;
+  let series = normales.map((s) => sugerirSerie(s, reglas));
+
+  const bajo = normales.filter((s) => s.reps < reglas.repsMin).length;
+  if (bajo > 0 && (bajarSi === 0 ? bajo === normales.length : bajo >= bajarSi)) {
+    series = series.map((x, i) => ({ ...x, accion: 'bajar-carga', kg: null, kgAnterior: normales[i].kg, reps: reglas.repsMin }));
+    return { titulo: 'Bajar carga', series };
+  }
+  const suben = series.map((x) => x.accion === 'aumentar-carga');
+  const subir = subirCon === 'primera' ? suben[0] : suben.every(Boolean);
+  if (!subir) {
+    // Las series que ya llegaron al tope esperan a las demás: se repiten con el mismo peso
+    series = series.map((x, i) => (x.accion === 'aumentar-carga' ? { ...x, accion: 'mantener', kg: normales[i].kg, reps: normales[i].reps } : x));
+  }
+  const titulo = subir ? 'Aumentar carga'
+    : series.every((x) => x.accion === 'repetir' || x.accion === 'mantener') ? 'Repetir' : 'Mantener carga · +reps';
   return { titulo, series };
 }
