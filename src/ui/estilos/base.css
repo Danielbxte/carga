@@ -18,7 +18,7 @@ input, textarea, select { font-size: 16px; } /* 16 px evita el zoom automático 
 
 /* Cabecera con el degradado de la marca */
 .cabecera {
-  background: linear-gradient(180deg, var(--haze) 0%, var(--accent) 45%, var(--ground) 100%);
+  background: var(--cinta);
   padding: calc(env(safe-area-inset-top) + 20px) 20px 22px;
   display: flex; flex-direction: column; gap: 16px;
 }
@@ -78,6 +78,9 @@ a, img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 /* Fondo común de las cuatro pestañas: el mismo degradado, con la misma altura, en todas,
    para que al deslizar de una a otra el fondo no cambie. Cada cabecera queda transparente encima. */
 .carril__pagina > .pantalla {
-  background: linear-gradient(180deg, var(--haze) 0%, var(--accent) 45%, var(--ground) 100%) top / 100% calc(env(safe-area-inset-top) + 210px) no-repeat, var(--ground);
+  background: var(--cinta) top / 100% calc(env(safe-area-inset-top) + 210px) no-repeat, var(--ground);
 }
 .carril__pagina .cabecera { background: none; }
+
+/* Pantallas de detalle: se animan al entrar y salir y se pueden arrastrar desde el borde */
+.detalle { min-height: 100dvh; background: var(--ground); position: relative; }

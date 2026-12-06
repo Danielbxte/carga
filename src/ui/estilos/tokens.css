@@ -1,20 +1,23 @@
-/* Carga · tokens del sistema de diseño (generado desde tokens.json del sistema Carga). No editar a mano. */
+/* Carga · tokens del sistema de diseño. Paleta sacada del logo: noche #00134b, cobalto #0b3cb4, eléctrico #5183f6, hielo #e9eefd. */
 :root {
-  --ground: #0a0a0b;
-  --panel: #1b1c1f;
-  --panel-deep: #121315;
-  --hairline: #2c2e33;
-  --line-strong: #44474e;
-  --ink: #eef0f3;
-  --text: #d8dbe0;
-  --muted: #8d929b;
-  --ghost: #5c6068;
-  --accent: #3d6fd1;
-  --accent-light: #7fa3ec;
-  --accent-deep: #2f4a80;
-  --haze: #b9c3d3;
+  --ground: #020306;
+  --panel: #0e1118;
+  --panel-deep: #080a0f;
+  --hairline: #1b2030;
+  --line-strong: #2f3850;
+  --ink: #e9eefd;
+  --text: #cfd7ea;
+  --muted: #8a94ad;
+  --ghost: #566079;
+  --accent: #0b3cb4;
+  --accent-light: #5183f6;
+  --accent-deep: #2a3f7e;
+  --haze: #e9eefd;
   --drop: #e08a7a;
-  --idle: #2a2c31;
+  --idle: #161a25;
+  --noche: #00134b;
+  --on-accent: #e9eefd;
+  --cinta: linear-gradient(180deg, #e9eefd 0%, #5183f6 24%, #0b3cb4 52%, #00134b 78%, #020306 100%);
   --font-condensed: "Archivo", "Arial Narrow", "Helvetica Neue", sans-serif;
   --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
