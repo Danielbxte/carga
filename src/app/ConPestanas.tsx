@@ -14,11 +14,26 @@ const PAGINAS = [InicioPage, CalendarioPage, ProgresoPage, MasPage];
 /** Desplazamiento vertical de cada pestaña: se conserva al entrar en un detalle y volver. */
 const desplazamientos = [0, 0, 0, 0];
 
+/** Como app instalada ocupa la pantalla entera, así que su alto es el de la pantalla, que iOS no
+    se equivoca al dar. innerHeight solo se usa en Safari (donde las barras cambian el alto) y como
+    tope inferior por si acaso. */
+function altoReal(): number {
+  const instalada = (navigator as Navigator & { standalone?: boolean }).standalone === true
+    || window.matchMedia('(display-mode: standalone)').matches;
+  if (!instalada) return window.innerHeight;
+  const vertical = window.matchMedia('(orientation: portrait)').matches;
+  const pantalla = vertical ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  return Math.max(pantalla, window.innerHeight);
+}
+
 /** Alto real de la pantalla en una variable CSS. iOS a veces da un alto erróneo justo al abrir la app
     y lo corrige después sin avisar, así que se vuelve a medir unas cuantas veces al principio. */
 function useAltoPantalla() {
   useLayoutEffect(() => {
-    const medir = () => document.documentElement.style.setProperty('--alto-app', `${window.innerHeight}px`);
+    const medir = () => document.documentElement.style.setProperty('--alto-app', `${altoReal()}px`);
+    // Si venimos de una pantalla larga (resumen, informe…), el documento puede seguir desplazado
+    // y iOS deja el marco fijo descolocado: se vuelve arriba antes de medir.
+    if (window.scrollY !== 0) window.scrollTo(0, 0);
     medir();
     const tiempos = [50, 150, 300, 600, 1000, 1600, 2500].map((t) => setTimeout(medir, t));
     window.addEventListener('resize', medir);
