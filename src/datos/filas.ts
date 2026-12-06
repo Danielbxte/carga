@@ -38,6 +38,8 @@ export interface Perfil extends Sincronizable {
   /** Músculos que no quieres ver (siguen contando series por dentro). */
   musculos_ocultos: number[];
   mostrar_predefinidas: boolean;
+  /** Qué medidas del cuerpo usas (null = las de siempre). */
+  medidas?: { activas: string[]; propias: { id: string; nombre: string }[]; dosLados: boolean } | null;
 }
 
 export interface ObjetivoMusculo extends Sincronizable { musculo_id: number; series: number }
@@ -82,6 +84,9 @@ export interface EntrenoFila extends Sincronizable {
   tipo: 'completo' | 'parcial';
   calidad: number | null;
   dificultad: number | null;
+  /** Valoraciones del día, de 1 a 10 (opcionales). */
+  sueno?: number | null;
+  alimentacion?: number | null;
 }
 
 export interface EntrenoEjercicio extends Sincronizable { id: string; entreno_id: string; ejercicio_id: string; orden: number }
@@ -121,3 +126,6 @@ export interface Borrador {
     series: { kg: string; reps: string; rir: string; drop: boolean; hecha: boolean }[];
   }[];
 }
+
+/** Plan del calendario: la rutina (tuya o predefinida) que quieres hacer un día que aún no ha llegado. */
+export interface Plan extends Sincronizable { id: string; fecha: string; rutina_id: string | null; predefinida: string | null }

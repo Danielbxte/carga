@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
   Borrador, EjercicioFila, EjercicioMusculo, EntrenoEjercicio, EntrenoFila, Musculo, ObjetivoMusculo,
-  Perfil, RegistroCorporal, Rutina, RutinaEjercicio, Seccion, SerieFila,
+  Perfil, Plan, RegistroCorporal, Rutina, RutinaEjercicio, Seccion, SerieFila,
 } from './filas.ts';
 
 /** Base de datos del móvil (IndexedDB). Copia de lo tuyo en Supabase + el entreno en curso. */
@@ -18,6 +18,7 @@ export class CargaDB extends Dexie {
   entreno_ejercicios!: EntityTable<EntrenoEjercicio, 'id'>;
   series!: EntityTable<SerieFila, 'id'>;
   registros_corporales!: EntityTable<RegistroCorporal, 'id'>;
+  planes!: EntityTable<Plan, 'id'>;
   borrador!: EntityTable<Borrador, 'clave'>;
   meta!: EntityTable<{ clave: string; valor: string }, 'clave'>;
 
@@ -39,6 +40,8 @@ export class CargaDB extends Dexie {
       borrador: 'clave',
       meta: 'clave',
     });
+    // v2: planes del calendario
+    this.version(2).stores({ planes: 'id, fecha, _pendiente' });
   }
 }
 
@@ -52,6 +55,7 @@ export const TABLAS_SYNC = [
   { nombre: 'ejercicio_musculos', conflicto: 'ejercicio_id,musculo_id' },
   { nombre: 'rutinas', conflicto: 'id' },
   { nombre: 'rutina_ejercicios', conflicto: 'id' },
+  { nombre: 'planes', conflicto: 'id' },
   { nombre: 'entrenos', conflicto: 'id' },
   { nombre: 'entreno_ejercicios', conflicto: 'id' },
   { nombre: 'series', conflicto: 'id' },

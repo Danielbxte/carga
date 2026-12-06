@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
 import { aBiblioteca, aEntrenos } from './mapeo.ts';
 import { PERFIL_INICIAL } from './escritura.ts';
-import type { Perfil } from './filas.ts';
+import type { Perfil, Plan, RegistroCorporal } from './filas.ts';
 
 /**
  * Lecturas para las pantallas. Son «en vivo»: si algo cambia en el móvil
@@ -71,4 +71,20 @@ export function usePesos() {
 export function useBorrador() {
   // null = no hay entreno en curso; undefined = aún cargando
   return useLiveQuery(async () => (await db.borrador.get('actual')) ?? null, []);
+}
+
+/** Planes del calendario que siguen en pie (fecha → plan). */
+export function usePlanes(): Map<string, Plan> {
+  const filas = useLiveQuery(async () => (await db.planes.toArray()).filter(vivo), []);
+  return useMemo(() => new Map((filas ?? []).map((p) => [p.fecha, p])), [filas]);
+}
+
+/** Medidas del cuerpo (todo lo que no es peso), por tipo y de la más antigua a la más reciente. */
+export function useMedidas(): Map<string, RegistroCorporal[]> {
+  const filas = useLiveQuery(async () => (await db.registros_corporales.toArray()).filter((r) => vivo(r) && r.tipo !== 'peso'), []);
+  return useMemo(() => {
+    const m = new Map<string, RegistroCorporal[]>();
+    for (const r of [...(filas ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha))) m.set(r.tipo, [...(m.get(r.tipo) ?? []), r]);
+    return m;
+  }, [filas]);
 }
