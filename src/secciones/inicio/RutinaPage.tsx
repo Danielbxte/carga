@@ -119,6 +119,10 @@ export function RutinaPage() {
                       <Selector etiqueta="descanso" valor={f.descanso_seg ?? perfil.descanso_seg} paso={15} min={30} max={600} formato={formatoReloj}
                         alCambiar={(v) => cambiarFicha(f, { descanso_seg: v })} />
                     </Ajuste>
+                    <Ajuste texto="RIR objetivo" detalle={f.rir_objetivo == null ? `EL GENERAL (${perfil.rir_objetivo})` : 'PROPIO DE ESTE EJERCICIO'}>
+                      <Selector etiqueta="RIR objetivo" valor={f.rir_objetivo ?? -1} min={-1} max={5} formato={(v) => (v < 0 ? 'GRAL.' : String(v))}
+                        alCambiar={(v) => cambiarFicha(f, { rir_objetivo: v < 0 ? null : v })} />
+                    </Ajuste>
                     <div style={{ display: 'flex', gap: 16, paddingTop: 10 }}>
                       {l.series ? <button type="button" className="c-label" onClick={() => { setLineas(lineas.map((x) => (x.id === l.id ? { ...x, series: null } : x))); void cambiarSeries(l, null); }} style={{ background: 'none', border: 0, padding: '8px 0', color: 'var(--muted)' }}>↺ SERIES COMO LA ÚLTIMA VEZ</button> : null}
                       <button type="button" className="c-label" onClick={() => { setAbierto(null); void quitarDeLaRutina(l); }} style={{ background: 'none', border: 0, padding: '8px 0', color: 'var(--drop)', marginLeft: 'auto' }}>QUITAR DE LA RUTINA ×</button>
