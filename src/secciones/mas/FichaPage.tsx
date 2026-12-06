@@ -89,11 +89,11 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
   const modificado = !!original && (
     ficha.nombre !== original.nombre || ficha.grupo !== original.grupo || ficha.tipo_carga !== original.tipo_carga
     || ficha.peso_corporal !== original.peso_corporal || ficha.unilateral || !ficha.contar_indirectas
-    || ficha.reps_min !== 8 || ficha.reps_max !== 14 || ficha.descanso_seg !== null || clave(lista) !== clave(musculosOriginales));
+    || ficha.reps_min !== 8 || ficha.reps_max !== 14 || ficha.descanso_seg !== null || (ficha.rir_objetivo ?? null) !== null || clave(lista) !== clave(musculosOriginales));
   const restaurar = async () => {
     if (!original) return;
     const restaurada = { ...ficha, nombre: original.nombre, siglas: original.siglas, grupo: original.grupo, tipo_carga: original.tipo_carga,
-      peso_corporal: original.peso_corporal, unilateral: false, contar_indirectas: true, reps_min: 8, reps_max: 14, descanso_seg: null };
+      peso_corporal: original.peso_corporal, unilateral: false, contar_indirectas: true, reps_min: 8, reps_max: 14, descanso_seg: null, rir_objetivo: null };
     setFicha(restaurada);
     setLista(musculosOriginales);
     await guardarFicha(restaurada, musculosOriginales, guardado.musculos);
@@ -180,6 +180,9 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
           <FilaMenu texto="Descanso" detalle={ficha.descanso_seg === null ? 'EL GENERAL' : 'PROPIO · TOCA − HASTA 0:30 Y OTRA VEZ PARA EL GENERAL'}
             control={<Selector etiqueta="descanso" valor={ficha.descanso_seg ?? perfil.descanso_seg} paso={15} min={15} max={600} formato={formatoReloj}
               alCambiar={(v) => poner('descanso_seg', v < 30 ? null : v)} />} />
+          <FilaMenu texto="RIR objetivo" detalle={ficha.rir_objetivo == null ? `EL GENERAL (${perfil.rir_objetivo})` : 'PROPIO · TOCA − BAJO 0 PARA EL GENERAL'}
+            control={<Selector etiqueta="RIR objetivo" valor={ficha.rir_objetivo ?? -1} min={-1} max={5} formato={formatoRir}
+              alCambiar={(v) => poner('rir_objetivo', v < 0 ? null : v)} />} />
         </div>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -203,3 +206,6 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
     </div>
   );
 }
+
+/** RIR en el selector: −1 significa «el general». */
+const formatoRir = (v: number) => (v < 0 ? 'GRAL.' : String(v));

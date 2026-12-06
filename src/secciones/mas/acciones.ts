@@ -13,7 +13,7 @@ export interface MusculoEditable { musculo_id: number; rol: 'principal' | 'secun
 export function fichaNueva(repsMin = 8, repsMax = 14): FichaEditable {
   return {
     id: nuevoId(), catalogo_id: null, nombre: '', siglas: '', grupo: 'Pecho', tipo_carga: 'maquina',
-    unilateral: false, peso_corporal: false, contar_indirectas: true, reps_min: repsMin, reps_max: repsMax, descanso_seg: null, nota: null,
+    unilateral: false, peso_corporal: false, contar_indirectas: true, reps_min: repsMin, reps_max: repsMax, descanso_seg: null, rir_objetivo: null, nota: null,
   };
 }
 
