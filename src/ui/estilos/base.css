@@ -60,7 +60,8 @@ html:has(.capa), body:has(.capa) { overflow: hidden; overscroll-behavior: none; 
 
 /* Carril de las cuatro pestañas: desplazamiento horizontal nativo con imán */
 .marco {
-  position: fixed; left: 0; right: 0; top: 0;
+  /* Absoluto y no fijo: algunos iOS 26 no pintan lo «fixed» por debajo de su alto (erróneo) de pantalla. */
+  position: absolute; left: 0; right: 0; top: 0;
   height: var(--alto-app, 100dvh);
   display: flex; flex-direction: column; overflow: hidden;
 }
@@ -90,3 +91,7 @@ a, img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 /* Acceso: separador «o con correo» */
 .acceso__o{display:flex;align-items:center;gap:12px;margin:4px 0}
 .acceso__o::before,.acceso__o::after{content:"";flex:1;height:1px;background:var(--hairline)}
+
+/* Con las pestañas, el documento mide justo la pantalla y no se desplaza (cada pestaña tiene su propio scroll) */
+html:has(.marco), body:has(.marco) { height: var(--alto-app, 100dvh); overflow: hidden; overscroll-behavior: none; }
+body:has(.marco) #raiz { height: 100%; position: relative; }
