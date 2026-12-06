@@ -10,12 +10,6 @@ import { useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetiv
 type Metrica = 'prog' | 'series' | 'reps' | 'ton';
 type Rango = '1m' | '3m' | '6m' | '1a' | 'todo';
 const BLOQUES: Record<Exclude<Rango, 'todo'>, number> = { '1m': 5, '3m': 13, '6m': 26, '1a': 52 };
-const NOTA: Record<Metrica, string> = {
-  prog: 'PROGRESO MEDIO',
-  series: 'DIRECTAS + INDIRECTAS × FACTOR',
-  reps: 'REPETICIONES REPARTIDAS POR CONTRIBUCIÓN',
-  ton: 'KG × REPS × CONTRIBUCIÓN',
-};
 const corta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 const toneladas = (kg: number) => `${formatear(Math.round(kg / 100) / 10)} t`;
 
@@ -87,7 +81,7 @@ export function MusculoPage() {
       <Cabecera izquierda="PROGRESO" volverA="/progreso" derecha={`${(perfil.musculos_ocultos ?? []).includes(id) ? 'OCULTO · ' : ''}OBJETIVO ${objetivo} SERIES`}>
         <Titulo>{musculo.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-          <Dato valor={datos.progresoActual !== null ? `${datos.progresoActual > 0 ? '+' : datos.progresoActual < 0 ? '−' : ''}${formatear(Math.abs(datos.progresoActual))} %` : '—'} etiqueta="PROGRESO" tono="cabecera" tamaño={26} />
+          <Dato valor={datos.progresoActual !== null ? `${datos.progresoActual > 0 ? '+' : datos.progresoActual < 0 ? '−' : ''}${formatear(Math.round(Math.abs(datos.progresoActual)))}%` : '—'} etiqueta="PROGRESO" tono="cabecera" tamaño={26} />
           <Dato valor={formatear(datos.volumen.series)} etiqueta="SERIES" tono="cabecera" tamaño={26} />
           <Dato valor={formatear(Math.round(datos.volumen.reps))} etiqueta="REPS" tono="cabecera" tamaño={26} />
           <Dato valor={toneladas(datos.volumen.tonelaje)} etiqueta="TONELAJE" tono="cabecera" tamaño={26} />
@@ -98,7 +92,7 @@ export function MusculoPage() {
         <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'series', texto: 'SERIES' }, { valor: 'reps', texto: 'REPS' }, { valor: 'ton', texto: 'TONELAJE' }, { valor: 'prog', texto: 'PROGRESO' }]} />
         <div className="cabecera__fila">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="c-label">{NOTA[metrica]}</span>
+            {metrica === 'prog' ? <span className="c-label">PROGRESO MEDIO</span> : null}
             {metrica === 'prog' ? (
               <Info titulo="Progreso medio">
                 <AvisoOrientativo />
@@ -112,9 +106,8 @@ export function MusculoPage() {
         <Grafica valores={datos.valores} objetivo={metrica === 'series' ? objetivo : undefined} decimales={metrica === 'prog' || metrica === 'series' ? 1 : 0}
           etiquetas={[corta.format(new Date(datos.bloques[0].hasta + 'T12:00')).toUpperCase(), 'HOY']} descripcion={`${musculo.nombre}: evolución semanal`} />
         <Segmentado etiqueta="Periodo" valor={rango} alCambiar={setRango} opciones={[{ valor: '1m', texto: '1 M' }, { valor: '3m', texto: '3 M' }, { valor: '6m', texto: '6 M' }, { valor: '1a', texto: '1 AÑO' }, { valor: 'todo', texto: 'TODO' }]} />
-        <span className="c-label">{metrica === 'prog' ? 'CAMBIO ACUMULADO DESDE EL INICIO DEL PERIODO, SEMANA A SEMANA.' : 'CADA PUNTO SON 7 DÍAS; EL ÚLTIMO INCLUYE HOY.'}</span>
 
-        {suyas.length > 0 ? (
+        {suyas.length > 0 && metrica === 'series' ? (
           <section>
             <button type="button" className="c-row" aria-expanded={verSecciones} onClick={() => setVerSecciones(!verSecciones)} style={{ width: '100%', border: 0, borderBottom: '1px solid var(--hairline)', background: 'none', padding: 0, font: 'inherit', fontSize: 17, fontWeight: 500 }}>
               Secciones<span className="c-row__meta">{verSecciones ? '−' : '+'}</span>

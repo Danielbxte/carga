@@ -3,8 +3,9 @@ import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, 
 import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
 import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
 import { borrarPeso, guardarPeso } from './acciones.ts';
+import { Medidas } from './Medidas.tsx';
 
-type Vista = 'mus' | 'ex' | 'peso';
+type Vista = 'mus' | 'ex' | 'peso' | 'med';
 type MetricaEj = 'rm' | 'mejor' | 'ton';
 const corta = new Intl.DateTimeFormat('es-ES', { month: 'short' });
 const mes = (iso: string) => corta.format(new Date(iso + 'T12:00')).replace('.', '').toUpperCase();
@@ -16,11 +17,11 @@ export function ProgresoPage() {
   return (
     <>
       <Cabecera izquierda="//// PROGRESO" derecha="ÚLTIMOS 7 DÍAS">
-        <Titulo>{vista === 'mus' ? 'Músculos' : vista === 'ex' ? 'Ejercicios' : 'Peso'}</Titulo>
-        <Segmentado etiqueta="Qué ver" valor={vista} alCambiar={setVista} opciones={[{ valor: 'mus', texto: 'MÚSCULOS' }, { valor: 'ex', texto: 'EJERCICIOS' }, { valor: 'peso', texto: 'PESO' }]} />
+        <Titulo>{vista === 'mus' ? 'Músculos' : vista === 'ex' ? 'Ejercicios' : vista === 'peso' ? 'Peso' : 'Medidas'}</Titulo>
+        <Segmentado etiqueta="Qué ver" valor={vista} alCambiar={setVista} opciones={[{ valor: 'mus', texto: 'MÚSCULOS' }, { valor: 'ex', texto: 'EJERCICIOS' }, { valor: 'peso', texto: 'PESO' }, { valor: 'med', texto: 'MEDIDAS' }]} />
       </Cabecera>
       <div className="pantalla__contenido">
-        {vista === 'mus' ? <Musculos /> : vista === 'ex' ? <Ejercicios /> : <Peso />}
+        {vista === 'mus' ? <Musculos /> : vista === 'ex' ? <Ejercicios /> : vista === 'peso' ? <Peso /> : <Medidas />}
       </div>
     </>
   );
@@ -59,7 +60,6 @@ function Musculos() {
       ) : (
         <Radar puntos={elegidos.map((id) => filas.find((f) => f.m.id === id)).filter((f) => f !== undefined).map((f) => ({ nombre: f.m.nombre, series: f.series, objetivo: f.objetivo }))} />
       )}
-      <span className="c-label">MANTÉN PULSADO Y DESLIZA A LA DERECHA PARA OCULTAR</span>
       <div>
         {[...filas].filter((f) => !ocultos.has(f.m.id)).sort((a, b) => (b.objetivo ? b.series / b.objetivo : 0) - (a.objetivo ? a.series / a.objetivo : 0)).map((f) => (
           <FilaDeslizable key={f.m.id} accion="OCULTAR" alAccion={() => ocultar(f.m.id, true)}>
@@ -95,12 +95,13 @@ function Ejercicios() {
   const fichas = useEjerciciosFilas();
   const [elegido, setElegido] = useRecordado<string | null>('progreso.elegido', null);
   const [metrica, setMetrica] = useRecordado<MetricaEj>('progreso.metrica', 'rm');
+  const [periodoEj, setPeriodoEj] = useRecordado<'1m' | '3m' | '6m' | 'todo'>('progreso.periodoEj', '3m');
   const [texto, setTexto] = useRecordado('progreso.textoEj', '');
 
   const lista = useMemo(() => {
     if (!biblioteca || !entrenos) return [];
     const ids = new Set(entrenos.flatMap((e) => e.ejercicios.map((h) => h.ejercicioId)));
-    return [...ids].map((id) => ({ id, nombre: biblioteca.get(id)?.nombre ?? fichas.find((f) => f.id === id)?.nombre ?? 'Ejercicio', grupo: fichas.find((f) => f.id === id)?.grupo ?? '', sesiones: sesionesDeEjercicio(entrenos, biblioteca, id).slice(-12) }))
+    return [...ids].map((id) => ({ id, nombre: biblioteca.get(id)?.nombre ?? fichas.find((f) => f.id === id)?.nombre ?? 'Ejercicio', grupo: fichas.find((f) => f.id === id)?.grupo ?? '', todas: sesionesDeEjercicio(entrenos, biblioteca, id), sesiones: sesionesDeEjercicio(entrenos, biblioteca, id).slice(-12) }))
       .filter((x) => x.sesiones.length > 0)
       .sort((a, b) => b.sesiones.at(-1)!.fecha.localeCompare(a.sesiones.at(-1)!.fecha));
   }, [biblioteca, entrenos, fichas]);
@@ -130,12 +131,14 @@ function Ejercicios() {
         <span className="c-label">· TOCA UNO PARA VER SU GRÁFICA</span>
       </span>
       <div>
-        {filtrada.length === 0 ? <span className="c-empty__text">Nada con «{texto}».</span> : filtrada.map(({ id, nombre, sesiones }) => {
+        {filtrada.length === 0 ? <span className="c-empty__text">Nada con «{texto}».</span> : filtrada.map(({ id, nombre, sesiones, todas }) => {
           const rms = sesiones.map((s) => s.mejorRm ?? 0);
           const d = cambioPorcentual(rms.at(-1)!, rms[0]);
           const abierto = id === elegido;
-          const valores = sesiones.map((s) => (metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
-          const cambio = cambioPorcentual(valores.at(-1)!, valores[0]);
+          // La gráfica desplegada usa el periodo elegido (las filas siguen con las últimas sesiones)
+          const enPeriodo = periodoEj === 'todo' ? todas : todas.filter((s) => s.fecha >= desdeDe(periodoEj));
+          const valores = enPeriodo.map((s) => (metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
+          const cambio = valores.length > 1 ? cambioPorcentual(valores.at(-1)!, valores[0]) : null;
           return (
             <div key={id} style={{ borderBottom: '1px solid var(--hairline)' }}>
               <button type="button" className="c-row" onClick={() => setElegido(abierto ? null : id)} aria-expanded={abierto}
@@ -148,12 +151,17 @@ function Ejercicios() {
               </button>
               {abierto ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 0 14px', animation: 'c-sheet-in var(--dur-enter) var(--ease-ios) both' }}>
+                  <Segmentado etiqueta="Periodo" valor={periodoEj} alCambiar={setPeriodoEj} opciones={[{ valor: '1m', texto: '1 M' }, { valor: '3m', texto: '3 M' }, { valor: '6m', texto: '6 M' }, { valor: 'todo', texto: 'TODO' }]} />
                   <Segmentado etiqueta="Métrica" valor={metrica} alCambiar={setMetrica} opciones={[{ valor: 'rm', texto: '1RM EST.' }, { valor: 'mejor', texto: 'CARGA MÁX.' }, { valor: 'ton', texto: 'TONELAJE' }]} />
-                  <div className="cabecera__fila">
-                    <span style={{ fontSize: 28, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
-                    <span className={`c-label ${cambio && cambio > 0 ? 'c-up' : cambio && cambio < 0 ? 'c-down' : ''}`}>{cambio === null ? '' : `${signo(cambio)} % EN ${valores.length} SESIONES`}</span>
-                  </div>
-                  <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(sesiones[0].fecha), mes(sesiones.at(-1)!.fecha)]} descripcion={`${nombre}: evolución de las últimas sesiones`} />
+                  {valores.length === 0 ? <span className="c-empty__text">No lo has hecho en este periodo.</span> : (
+                    <>
+                      <div className="cabecera__fila">
+                        <span style={{ fontSize: 28, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
+                        <span className={`c-label ${cambio && cambio > 0 ? 'c-up' : cambio && cambio < 0 ? 'c-down' : ''}`}>{cambio === null ? '' : `${signo(cambio)} % EN ${valores.length} ${valores.length === 1 ? 'SESIÓN' : 'SESIONES'}`}</span>
+                      </div>
+                      <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(enPeriodo[0].fecha), mes(enPeriodo.at(-1)!.fecha)]} descripcion={`${nombre}: evolución en el periodo`} />
+                    </>
+                  )}
                 </div>
               ) : null}
             </div>
@@ -163,6 +171,9 @@ function Ejercicios() {
     </>
   );
 }
+
+/** Primer día de un periodo hacia atrás desde hoy (1, 3 o 6 meses). */
+const desdeDe = (p: '1m' | '3m' | '6m') => sumarDias(hoyLocal(), -({ '1m': 30, '3m': 91, '6m': 182 } as const)[p]);
 
 type Periodo = '1m' | '3m' | '6m' | '1a' | 'todo';
 const DIAS: Record<Periodo, number> = { '1m': 30, '3m': 91, '6m': 182, '1a': 365, todo: 100000 };
@@ -250,7 +261,7 @@ function Peso() {
 }
 
 /** Peso frente al tiempo con fechas reales en el eje: los días sin pesarte se ven como hueco. */
-function GraficaTemporal({ puntos, desde, hasta }: { puntos: { fecha: string; valor: number }[]; desde: string; hasta: string }) {
+export function GraficaTemporal({ puntos, desde, hasta }: { puntos: { fecha: string; valor: number }[]; desde: string; hasta: string }) {
   if (puntos.length < 2) return <span className="c-empty__text">Hacen falta al menos dos registros en este periodo.</span>;
   const W = 340, H = 170, pad = { l: 34, r: 8, t: 10, b: 22 };
   const t0 = Date.parse(desde + 'T12:00'), t1 = Math.max(t0 + 86400000, Date.parse(hasta + 'T12:00'));
