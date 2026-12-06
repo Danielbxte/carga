@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { arrancarSincronizacion, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
 import { ConPestanas } from './ConPestanas.tsx';
 import { Detalle } from './Detalle.tsx';
 import { AccesoPage } from '../secciones/acceso/AccesoPage.tsx';
+import { Landing } from '../secciones/acceso/Landing.tsx';
 import { RutinaPage } from '../secciones/inicio/RutinaPage.tsx';
 import { EntrenoPage } from '../secciones/entreno/EntrenoPage.tsx';
 import { ResumenPage } from '../secciones/entreno/ResumenPage.tsx';
@@ -21,6 +22,7 @@ import { InformePage } from '../secciones/mas/InformePage.tsx';
  */
 export function App() {
   const sesion = useSesion();
+  const [verAcceso, setVerAcceso] = useState(veAccesoDirecto);
 
   useEffect(() => {
     if (!supabaseConfigurado) void prepararSoloMovil();
@@ -50,7 +52,7 @@ export function App() {
     <HashRouter>
       {supabaseConfigurado && !sesion ? (
         <Routes>
-          <Route path="*" element={<AccesoPage />} />
+          <Route path="*" element={verAcceso ? <AccesoPage /> : <Landing alEntrar={() => { try { sessionStorage.setItem('carga-acceso', '1'); } catch { /* sin almacenamiento */ } setVerAcceso(true); scrollTo(0, 0); }} />} />
         </Routes>
       ) : (
         <Routes>
@@ -76,4 +78,15 @@ export function App() {
       )}
     </HashRouter>
   );
+}
+
+/** La portada solo la ve quien abre el enlace en el navegador. La app instalada, quien ya pulsó «Entrar»
+    o quien vuelve de Google van directos al acceso. */
+function veAccesoDirecto(): boolean {
+  const instalada = (navigator as Navigator & { standalone?: boolean }).standalone === true
+    || window.matchMedia('(display-mode: standalone)').matches;
+  let pulsado = false;
+  try { pulsado = sessionStorage.getItem('carga-acceso') === '1'; } catch { /* sin almacenamiento */ }
+  const vuelveDeGoogle = /[?&#](code|error)=/.test(location.search + location.hash);
+  return instalada || pulsado || vuelveDeGoogle;
 }
