@@ -1,0 +1,79 @@
+/* Portada pública de Carga (solo en el navegador). Mismo lenguaje que la app: cinta de color, condensada enorme, etiquetas mono. */
+.landing { background: var(--ground); color: var(--text); min-height: 100dvh; font-family: var(--font-display); }
+
+.landing__portada {
+  min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end;
+  padding: calc(env(safe-area-inset-top) + 20px) 20px 40px; background: var(--cinta); position: relative;
+}
+.landing__marca {
+  position: absolute; top: calc(env(safe-area-inset-top) + 20px); left: 20px; right: 20px;
+  display: flex; align-items: center; gap: 12px; font: 400 13px var(--font-mono); letter-spacing: .08em; color: var(--noche);
+}
+.landing__marca img { display: block; }
+.landing__titulo {
+  margin: 0; font: 800 clamp(96px, 30vw, 220px)/.82 var(--font-condensed); font-stretch: 75%;
+  letter-spacing: -.03em; text-transform: uppercase; color: var(--ink);
+  animation: landing-entra 700ms cubic-bezier(.2,.9,.25,1) both;
+}
+.landing__lema { margin: 18px 0 0; font: 500 26px/1.15 var(--font-display); letter-spacing: -.01em; color: var(--ink); }
+.landing__intro { margin: 12px 0 0; max-width: 34ch; font-size: 17px; line-height: 1.5; color: var(--text); }
+.landing__acciones { display: flex; flex-direction: column; gap: 14px; margin-top: 28px; }
+.landing__boton {
+  display: flex; align-items: center; justify-content: center; min-height: 56px;
+  background: var(--ink); color: var(--noche); text-decoration: none; font: 500 18px var(--font-display);
+}
+.landing__boton:active, .landing__enlace:active { transform: scale(.96); }
+.landing__enlace {
+  background: none; border: 0; padding: 8px 0; color: var(--accent-light); cursor: pointer;
+  font: 400 13px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; text-align: center;
+}
+
+.landing__pantallas { padding: 56px 0 8px; }
+.landing__tira {
+  display: grid; grid-auto-flow: column; grid-auto-columns: min(68vw, 280px); gap: 16px;
+  overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 20px 12px; scrollbar-width: none;
+}
+.landing__tira::-webkit-scrollbar { display: none; }
+.landing__pantalla { margin: 0; scroll-snap-align: center; }
+.landing__pantalla img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); }
+.landing__pantalla figcaption { margin-top: 12px; font-size: 15px; line-height: 1.45; color: var(--text); }
+
+.landing__datos { padding: 40px 20px 8px; display: grid; gap: 0; }
+.landing__datos p { margin: 0; padding: 18px 0; border-top: 1px solid var(--hairline); font-size: 16px; line-height: 1.5; max-width: 60ch; }
+.landing__datos strong { display: block; color: var(--ink); font-weight: 500; font-size: 20px; margin-bottom: 2px; }
+
+.landing__instalar { padding: 48px 20px 8px; }
+.landing__instalar h2 {
+  margin: 0; font: 800 56px/.9 var(--font-condensed); font-stretch: 75%; text-transform: uppercase; letter-spacing: -.02em; color: var(--ink);
+}
+.landing__nota { margin: 14px 0 0; max-width: 46ch; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.landing__sistemas { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; border: 1px solid var(--line-strong); }
+.landing__sistemas button {
+  min-height: 48px; background: none; border: 0; color: var(--muted); cursor: pointer;
+  font: 400 13px var(--font-mono); letter-spacing: .06em; text-transform: uppercase;
+}
+.landing__sistemas button[aria-selected="true"] { background: var(--ink); color: var(--noche); }
+.landing__pasos { list-style: none; counter-reset: paso; margin: 8px 0 0; padding: 0; }
+.landing__pasos li {
+  counter-increment: paso; position: relative;
+  padding: 16px 0 16px 44px; border-bottom: 1px solid var(--hairline); font-size: 17px; line-height: 1.45; color: var(--text);
+}
+.landing__pasos li::before { position: absolute; left: 0; top: 19px; content: counter(paso, decimal-leading-zero); font: 400 13px var(--font-mono); color: var(--accent-light); }
+.landing__pasos li strong { color: var(--ink); font-weight: 500; }
+.landing__pasos li.landing__aviso { counter-increment: none; color: var(--drop); }
+.landing__pasos li.landing__aviso::before { content: "!"; color: var(--drop); }
+
+.landing__pie {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 48px 20px calc(env(safe-area-inset-bottom) + 32px);
+  font: 400 12px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ghost);
+}
+.landing__pie a { color: var(--muted); }
+.landing__pie .landing__enlace { padding: 0; }
+
+@keyframes landing-entra { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .landing__titulo { animation: none; } }
+@media (min-width: 720px) {
+  .landing__portada, .landing__datos, .landing__instalar, .landing__pie { padding-left: max(20px, calc(50vw - 340px)); padding-right: max(20px, calc(50vw - 340px)); }
+  .landing__tira { padding: 0 max(20px, calc(50vw - 340px)) 12px; }
+  .landing__marca { left: max(20px, calc(50vw - 340px)); }
+}
