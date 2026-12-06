@@ -84,3 +84,9 @@ a, img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 
 /* Pantallas de detalle: se animan al entrar y salir y se pueden arrastrar desde el borde */
 .detalle { min-height: 100dvh; background: var(--ground); position: relative; }
+
+/* Más: más aire entre secciones */
+.pantalla__contenido--secciones>.c-label:not(:first-child){margin-top:18px}
+/* Acceso: separador «o con correo» */
+.acceso__o{display:flex;align-items:center;gap:12px;margin:4px 0}
+.acceso__o::before,.acceso__o::after{content:"";flex:1;height:1px;background:var(--hairline)}
