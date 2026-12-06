@@ -32,7 +32,6 @@ export function MasPage() {
   const sesion = useSesion();
   const sync = useEstadoSync();
   const ultimaCopia = useLiveQuery(() => db.meta.get('ultima_copia'), []);
-  const [diag, setDiag] = useState<string | null>(null);
   const [csv, setCsv] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmarSalir, setConfirmarSalir] = useState(false);
@@ -51,8 +50,7 @@ export function MasPage() {
 
   return (
     <>
-      <Cabecera izquierda="//// MÁS" derecha={<button type="button" className="c-label" onClick={() => setDiag(diag ? null : medirPantalla())} style={{ background: 'none', border: 0, padding: 0, color: 'inherit' }}>CARGA 1.0</button>}><Titulo>Más</Titulo></Cabecera>
-      {diag ? <pre data-seleccionable onClick={() => setDiag(medirPantalla())} style={{ margin: '0 20px', padding: 12, border: '1px solid var(--line-strong)', font: '400 12px/1.5 var(--font-mono)', color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{diag}</pre> : null}
+      <Cabecera izquierda="//// MÁS" derecha="CARGA 1.0"><Titulo>Más</Titulo></Cabecera>
       <div className="pantalla__contenido pantalla__contenido--secciones">
         <span className="c-label">ENTRENAMIENTO</span>
         <div>
@@ -138,25 +136,3 @@ export function MasPage() {
   );
 }
 
-/** Diagnóstico del alto de pantalla (toca «CARGA 1.0» en Más). */
-function medirPantalla(): string {
-  const sonda = document.createElement('div');
-  sonda.style.cssText = 'position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';
-  document.body.appendChild(sonda);
-  const cs = getComputedStyle(sonda);
-  const marco = document.querySelector('.marco')?.getBoundingClientRect();
-  const datos = [
-    `iOS ${navigator.userAgent.match(/OS (\d+[_\d]*)/)?.[1]?.replace(/_/g, '.') ?? '?'}`,
-    `instalada ${(navigator as Navigator & { standalone?: boolean }).standalone === true}`,
-    `screen ${screen.width}×${screen.height}`,
-    `innerHeight ${window.innerHeight}`,
-    `visualViewport ${window.visualViewport?.height ?? '?'}`,
-    `clientHeight ${document.documentElement.clientHeight}`,
-    `safe top ${cs.paddingTop} · bottom ${cs.paddingBottom}`,
-    `--alto-app ${getComputedStyle(document.documentElement).getPropertyValue('--alto-app')}`,
-    `marco top ${marco?.top} · alto ${marco?.height}`,
-    `scrollY ${window.scrollY}`,
-  ];
-  sonda.remove();
-  return datos.join('\n');
-}
