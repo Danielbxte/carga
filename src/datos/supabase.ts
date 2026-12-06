@@ -8,6 +8,6 @@ export const supabaseConfigurado = Boolean(url && clave);
 
 export const supabase: SupabaseClient | null = supabaseConfigurado
   ? createClient(url!, clave!, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'carga-sesion' },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'carga-sesion', flowType: 'pkce', detectSessionInUrl: true },
     })
   : null;

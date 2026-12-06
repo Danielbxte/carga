@@ -21,6 +21,7 @@ export function useSesion(): Session | null | undefined {
     supabase.auth.getSession().then(({ data }) => {
       idActual = data.session?.user.id ?? '';
       setSesion(data.session);
+      limpiarUrl();
     });
     const { data } = supabase.auth.onAuthStateChange((_evento, s) => {
       idActual = s?.user.id ?? '';
@@ -41,6 +42,31 @@ export async function crearCuenta(correo: string, clave: string): Promise<string
   if (!supabase) return 'Supabase no está configurado';
   const { error } = await supabase.auth.signUp({ email: correo, password: clave, options: { emailRedirectTo: location.origin + location.pathname } });
   return error ? traducirError(error.message) : null;
+}
+
+/** Entrar con Google: sale a Google y vuelve a la app con un código que Supabase canjea solo. */
+export async function entrarConGoogle(): Promise<string | null> {
+  if (!supabase) return 'Supabase no está configurado';
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
+  });
+  return error ? traducirError(error.message) : null;
+}
+
+/** Error que Google o Supabase dejan en la URL al volver (por ejemplo, si cancelas). */
+export const errorAlVolver: string | null = (() => {
+  const q = new URLSearchParams(location.search);
+  const h = new URLSearchParams(location.hash.replace(/^#\/?/, ''));
+  const e = q.get('error_description') ?? h.get('error_description');
+  if (!e) return null;
+  return e.toLowerCase().includes('denied') || e.toLowerCase().includes('cancel') ? 'HAS CANCELADO EL ACCESO CON GOOGLE' : e.toUpperCase();
+})();
+
+/** Quita ?code=… o #error=… de la dirección para que el router vea la portada limpia. */
+function limpiarUrl() {
+  const sucio = location.search.includes('code=') || location.search.includes('error') || /[#&](access_token|error)=/.test(location.hash);
+  if (sucio) history.replaceState(null, '', location.pathname + '#/');
 }
 
 export async function recuperarClave(correo: string): Promise<string | null> {
