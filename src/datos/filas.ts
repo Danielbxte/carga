@@ -59,6 +59,8 @@ export interface EjercicioFila extends Sincronizable {
   reps_min: number;
   reps_max: number;
   descanso_seg: number | null;
+  /** RIR objetivo propio; null = el general del perfil. */
+  rir_objetivo?: number | null;
   nota: string | null;
 }
 

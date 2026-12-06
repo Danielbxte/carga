@@ -72,7 +72,7 @@ export async function prepararSoloMovil(): Promise<void> {
     await db.perfiles.put(sellar(PERFIL_INICIAL) as Perfil);
     await db.ejercicios.bulkPut(EJERCICIOS.map(([id, nombre, siglas, grupo, tipo_carga, peso_corporal]) => sellar({
       id: idPorCatalogo.get(id)!, catalogo_id: id, nombre, siglas, grupo, tipo_carga, peso_corporal,
-      unilateral: false, contar_indirectas: true, reps_min: 8, reps_max: 14, descanso_seg: null, nota: null,
+      unilateral: false, contar_indirectas: true, reps_min: 8, reps_max: 14, descanso_seg: null, rir_objetivo: null, nota: null,
     })));
     await db.ejercicio_musculos.bulkPut(EJERCICIO_MUSCULOS.map(([ej, musculo_id, rol, factor, seccion_id]) => sellar({
       ejercicio_id: idPorCatalogo.get(ej)!, musculo_id, rol, factor, seccion_id,
