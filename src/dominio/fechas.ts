@@ -53,3 +53,20 @@ export function hoyLocal(ahora = new Date()): FechaISO {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${ahora.getFullYear()}-${p(ahora.getMonth() + 1)}-${p(ahora.getDate())}`;
 }
+
+export type Franja = 'mañana' | 'tarde' | 'noche';
+
+/** Franja del día según la hora de inicio: mañana hasta las 14:00, tarde hasta las 21:00, noche desde las 21:00. */
+export function franjaDe(inicio: string | Date | null): Franja | null {
+  if (!inicio) return null;
+  const h = new Date(inicio).getHours();
+  return h < 14 ? 'mañana' : h < 21 ? 'tarde' : 'noche';
+}
+
+/** «TARDE · 18:05 – 19:13» (o solo la franja y el inicio si no hay fin). Null si no hay hora. */
+export function textoHorario(inicio: string | null, fin: string | null): string | null {
+  const f = franjaDe(inicio);
+  if (!f || !inicio) return null;
+  const hm = (x: string) => new Date(x).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return `${f.toUpperCase()} · ${hm(inicio)}${fin ? ` – ${hm(fin)}` : ''}`;
+}

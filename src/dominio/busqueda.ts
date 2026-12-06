@@ -34,6 +34,12 @@ const TERMINOS: Record<string, string> = {
   protracciones: 'protraction', escapulares: 'scapular', pierna: 'leg legs', cuello: 'neck', lastre: 'weighted weight',
   hip: 'hip', thrust: 'thrust', pendulum: 'pendulum', squat: 'squat', keenan: 'keenan', flaps: 'flaps', kelso: 'kelso',
   shrugs: 'shrugs', face: 'face', pull: 'pull', jm: 'jm', katana: 'katana', dragon: 'dragon', flag: 'flag', pallof: 'pallof',
+  // ejercicios añadidos en diciembre
+  una: 'one single', mano: 'arm hand', apoyado: 'supported chest seal', asistidas: 'assisted', supinas: 'chin ups chinups underhand',
+  rack: 'rack', arnold: 'arnold', frances: 'skull crusher skullcrusher skullcrushers french lying', flexiones: 'push ups pushups pushup press',
+  banco: 'bench', zancadas: 'lunges lunge split', caminando: 'walking', goblet: 'goblet', sumo: 'sumo', nordico: 'nordic hamstring',
+  step: 'step up stepup stepups', hexagonal: 'trap hex bar', belt: 'belt', puente: 'bridge', rueda: 'wheel rollout ab',
+  suelo: 'floor', arana: 'spider',
   // músculos y grupos
   pectoral: 'chest pecs pec pecho', deltoides: 'delts delt shoulder hombro', anterior: 'front anterior',
   lateral: 'side lateral', posterior: 'rear posterior', dorsal: 'lats lat back espalda', ancho: 'wide',
