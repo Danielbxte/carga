@@ -79,8 +79,8 @@ export function MapaCuerpo({ intensidad, leyenda = ['OBJETIVO', 'EN CURSO'], sel
         <Figura bloques={ESPALDA} intensidad={intensidad} nombre="ESPALDA" seleccionado={seleccionado} alTocar={alTocar} />
       </div>
       <div className="c-legend c-label">
-        <span><i style={{ background: 'var(--accent)' }} />{leyenda[0]}</span>
-        <span><i style={{ background: 'var(--accent-deep)' }} />{leyenda[1]}</span>
+        <span><i style={{ background: 'var(--accent-light)' }} />{leyenda[0]}</span>
+        <span><i style={{ background: 'var(--accent)' }} />{leyenda[1]}</span>
         <span><i style={{ background: 'var(--idle)', outline: '1px solid var(--line-strong)' }} />SIN SERIES</span>
       </div>
     </>

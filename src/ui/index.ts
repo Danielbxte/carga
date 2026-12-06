@@ -28,3 +28,6 @@ export * from './FilaDeslizable.tsx';
 export { useRecordado } from './useRecordado.ts';
 export { transicionDeColor } from './transicion.ts';
 export { Info, AvisoOrientativo } from './Info.tsx';
+export { vibrar } from './haptica.ts';
+export { useVolver } from './volver.ts';
+export { TiraOrdenable } from './TiraOrdenable.tsx';

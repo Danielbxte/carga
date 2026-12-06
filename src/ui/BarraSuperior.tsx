@@ -19,7 +19,7 @@ export function BarraSuperior({ rutina, cronometro, pendiente, alSalir, alMenu, 
         {cronometro}
       </span>
       {alFinalizar ? (
-        <button type="button" onClick={alFinalizar} style={{ background: 'var(--accent)', border: 0, color: 'var(--ground)', font: '400 12px var(--font-mono)', letterSpacing: '0.08em', padding: '0 12px' }}>FINALIZAR</button>
+        <button type="button" onClick={alFinalizar} style={{ background: 'var(--accent)', border: 0, color: 'var(--on-accent)', font: '400 12px var(--font-mono)', letterSpacing: '0.08em', padding: '0 12px' }}>FINALIZAR</button>
       ) : null}
       <button type="button" aria-label="Opciones del entrenamiento" onClick={alMenu} style={{ background: 'none', border: 0, color: 'var(--text)', fontSize: 20 }}>⋮</button>
     </div>

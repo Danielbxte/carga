@@ -14,25 +14,28 @@ const numero = (d: number) => new Intl.NumberFormat('es-ES', { maximumFractionDi
 export function Grafica({ valores, etiquetas, objetivo, decimales = 0, descripcion, ancho = 350, alto = 170 }: Props) {
   if (valores.length === 0) return null;
   const base = alto - 30;
+  // Eje con valores redondos (1, 2, 2,5, 5 o 10 por potencia de diez), sin bajar de 0 si nada es negativo
   let bajo = Math.min(...valores, objetivo ?? Infinity);
   let alto2 = Math.max(...valores, objetivo ?? -Infinity);
   if (bajo === alto2) { bajo -= 1; alto2 += 1; }
-  const margen = (alto2 - bajo) * 0.15;
-  // Si nada es negativo, el eje no baja de 0
-  const minimo = Math.min(...valores, objetivo ?? Infinity);
-  bajo = minimo >= 0 ? Math.max(0, bajo - margen) : bajo - margen;
-  alto2 += margen;
+  const crudo = (alto2 - bajo) / 3;
+  const potencia = 10 ** Math.floor(Math.log10(crudo));
+  const paso = [1, 2, 2.5, 5, 10].map((m) => m * potencia).find((p) => p >= crudo) ?? 10 * potencia;
+  bajo = Math.floor(bajo / paso) * paso;
+  if (Math.min(...valores) >= 0) bajo = Math.max(0, bajo);
+  alto2 = Math.ceil(alto2 / paso) * paso;
+  if (alto2 === bajo) alto2 = bajo + paso;
+  const marcas: number[] = [];
+  for (let v = bajo; v <= alto2 + paso / 1000; v += paso) marcas.push(Math.round(v * 1000) / 1000);
   const x = (i: number) => 34 + (i * (ancho - 40)) / Math.max(1, valores.length - 1);
   const y = (v: number) => base - ((v - bajo) / (alto2 - bajo)) * (base - 16);
   const linea = valores.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-  const f = numero(decimales).format;
+  const f = numero(paso < 1 ? Math.max(decimales, 1) : 0).format;
   const ultimo = valores.length - 1;
   return (
     <svg className="c-chart" width="100%" viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={descripcion}>
-      {[16, (16 + base) / 2, base].map((yy) => <line key={yy} className="ch-grid" x1={34} x2={ancho - 4} y1={yy} y2={yy} />)}
-      <text x={0} y={20}>{f(alto2)}</text>
-      <text x={0} y={(16 + base) / 2 + 4}>{f((alto2 + bajo) / 2)}</text>
-      <text x={0} y={base + 4}>{f(bajo)}</text>
+      {marcas.map((m) => <line key={`l${m}`} className="ch-grid" x1={34} x2={ancho - 4} y1={y(m)} y2={y(m)} />)}
+      {marcas.map((m) => <text key={`t${m}`} x={0} y={y(m) + 4}>{f(m)}</text>)}
       {objetivo !== undefined ? <line className="ch-goal" x1={34} x2={ancho - 4} y1={y(objetivo)} y2={y(objetivo)} /> : null}
       <path className="ch-area" d={`${linea} L${x(ultimo).toFixed(1)} ${base} L34 ${base} Z`} />
       <path className="ch-line" d={linea} />

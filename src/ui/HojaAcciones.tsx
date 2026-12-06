@@ -1,4 +1,19 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+
+/**
+ * Mantiene montada una capa mientras hace su animación de salida: `visible` sigue a `abierta`,
+ * pero al cerrarse queda `saliendo` unos ms antes de desmontarse.
+ */
+export function useSalida(abierta: boolean, ms = 240) {
+  const [montada, setMontada] = useState(abierta);
+  useEffect(() => {
+    if (abierta) { setMontada(true); return; }
+    if (!montada) return;
+    const t = setTimeout(() => setMontada(false), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms);
+    return () => clearTimeout(t);
+  }, [abierta, montada, ms]);
+  return { montada: abierta || montada, saliendo: !abierta && montada };
+}
 
 /** ActionSheet: menú ⋮ que sube desde abajo sobre un velo. */
 export interface Accion {
@@ -19,9 +34,10 @@ interface Props {
 
 export function HojaAcciones({ abierta, titulo, acciones, alCerrar }: Props) {
   useCerrarConEscape(abierta, alCerrar);
-  if (!abierta) return null;
+  const { montada, saliendo } = useSalida(abierta);
+  if (!montada) return null;
   return (
-    <div className="capa c-scrim" onClick={alCerrar}>
+    <div className={`capa c-scrim${saliendo ? ' saliendo' : ''}`} onClick={saliendo ? undefined : alCerrar}>
       <div className="c-actionsheet" role="dialog" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
         <span className="c-actionsheet__grip" />
         <span className="c-label" style={{ paddingBottom: 6 }}>{titulo}</span>
@@ -38,8 +54,9 @@ export function HojaAcciones({ abierta, titulo, acciones, alCerrar }: Props) {
   );
 }
 
-/** Diálogo de confirmación para acciones destructivas. */
+/** Diálogo de confirmación. Con `peligro` (por defecto) el botón va en rojo; si no, es el principal. */
 interface PropsDialogo {
+  peligro?: boolean;
   abierto: boolean;
   titulo: string;
   texto: string;
@@ -49,17 +66,20 @@ interface PropsDialogo {
   children?: ReactNode;
 }
 
-export function Dialogo({ abierto, titulo, texto, confirmar, alConfirmar, alCancelar }: PropsDialogo) {
+export function Dialogo({ abierto, titulo, texto, confirmar, alConfirmar, alCancelar, peligro = true }: PropsDialogo) {
   useCerrarConEscape(abierto, alCancelar);
-  if (!abierto) return null;
+  const { montada, saliendo } = useSalida(abierto, 200);
+  if (!montada) return null;
   return (
-    <div className="capa capa--centro c-scrim">
+    <div className={`capa capa--centro c-scrim${saliendo ? ' saliendo' : ''}`}>
       <div className="c-dialog" role="alertdialog" aria-label={titulo}>
         <span className="c-empty__title" style={{ fontSize: 28 }}>{titulo}</span>
         <span className="c-empty__text">{texto}</span>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 4 }}>
           <button type="button" className="c-btn c-btn--secondary" onClick={alCancelar}>Cancelar</button>
-          <button type="button" className="c-btn c-btn--outline" style={{ color: 'var(--drop)', borderColor: 'var(--drop)' }} onClick={alConfirmar}>{confirmar}</button>
+          {peligro
+            ? <button type="button" className="c-btn c-btn--outline" style={{ color: 'var(--drop)', borderColor: 'var(--drop)' }} onClick={alConfirmar}>{confirmar}</button>
+            : <button type="button" className="c-btn c-btn--accent" style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 500 }} onClick={alConfirmar}>{confirmar}</button>}
         </div>
       </div>
     </div>

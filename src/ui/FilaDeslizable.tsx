@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { vibrar } from './haptica.ts';
 
 /**
  * Fila que se aparta deslizándola a la derecha, pero solo tras mantenerla pulsada
@@ -37,6 +38,7 @@ export function FilaDeslizable({ children, accion, alAccion }: { children: React
       x0 = t.clientX; y0 = t.clientY; dx = 0; activo = false;
       reloj = setTimeout(() => {
         activo = true; tragarClic = true;
+        vibrar();
         fr.style.transition = 'transform 160ms var(--ease-ios)';
         fr.style.transform = 'scale(0.98)';
         fr.style.boxShadow = '0 0 0 1px var(--accent)';
