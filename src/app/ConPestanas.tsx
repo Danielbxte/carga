@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { Aviso, BarraPestanas } from '../ui/index.ts';
 import { sincronizar } from '../datos/index.ts';
 import { useEstadoSync } from './useEstadoSync.ts';
+import { sinMovimiento, tomarDireccion } from './navegacion.ts';
 import { InicioPage } from '../secciones/inicio/InicioPage.tsx';
 import { CalendarioPage } from '../secciones/calendario/CalendarioPage.tsx';
 import { ProgresoPage } from '../secciones/progreso/ProgresoPage.tsx';
@@ -49,6 +50,12 @@ export function ConPestanas() {
   const carril = useRef<HTMLDivElement>(null);
   const barra = useRef<HTMLDivElement>(null);
   const paginas = useRef<(HTMLElement | null)[]>([]);
+  const marco = useRef<HTMLDivElement>(null);
+  // Al volver desde un detalle, las pestañas entran deslizando un poco desde la izquierda
+  useLayoutEffect(() => {
+    if (tomarDireccion() !== 'atras' || sinMovimiento()) return;
+    marco.current?.animate([{ transform: 'translateX(-14%)', opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+  }, []);
   const indice = Math.max(0, PESTAÑAS.indexOf(pathname));
   const desdeDeslizar = useRef(false);
   const [listo, setListo] = useState(false);
@@ -127,7 +134,7 @@ export function ConPestanas() {
   }, [navegar]);
 
   return (
-    <div className="marco">
+    <div className="marco" ref={marco}>
       <div ref={carril} className="carril">
         {PAGINAS.map((Pagina, i) => (
           <section key={PESTAÑAS[i]} ref={(el) => { paginas.current[i] = el; }} className="carril__pagina" aria-hidden={i !== indice} inert={i !== indice ? true : undefined}>

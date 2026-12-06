@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { arrancarSincronizacion, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
 import { ConPestanas } from './ConPestanas.tsx';
+import { Detalle } from './Detalle.tsx';
 import { AccesoPage } from '../secciones/acceso/AccesoPage.tsx';
 import { RutinaPage } from '../secciones/inicio/RutinaPage.tsx';
 import { EntrenoPage } from '../secciones/entreno/EntrenoPage.tsx';
@@ -60,16 +61,16 @@ export function App() {
             <Route path="/progreso" element={null} />
             <Route path="/mas" element={null} />
           </Route>
-          <Route path="/rutina/:id" element={<RutinaPage />} />
-          <Route path="/entreno" element={<EntrenoPage />} />
-          <Route path="/entreno/resumen/:id" element={<ResumenPage />} />
-          <Route path="/calendario/:id" element={<DiaPage />} />
-          <Route path="/progreso/musculo/:id" element={<MusculoPage />} />
-          <Route path="/mas/rutinas" element={<RutinasPage />} />
-          <Route path="/mas/informe" element={<InformePage />} />
-          <Route path="/mas/biblioteca" element={<BibliotecaPage />} />
-          <Route path="/mas/ejercicio/:id" element={<FichaPage />} />
-          <Route path="/mas/objetivos" element={<ObjetivosPage />} />
+          <Route path="/rutina/:id" element={<Detalle><RutinaPage /></Detalle>} />
+          <Route path="/entreno" element={<Detalle deslizable={false} animar={false}><EntrenoPage /></Detalle>} />
+          <Route path="/entreno/resumen/:id" element={<Detalle deslizable={false} animar={false}><ResumenPage /></Detalle>} />
+          <Route path="/calendario/:id" element={<Detalle><DiaPage /></Detalle>} />
+          <Route path="/progreso/musculo/:id" element={<Detalle><MusculoPage /></Detalle>} />
+          <Route path="/mas/rutinas" element={<Detalle><RutinasPage /></Detalle>} />
+          <Route path="/mas/informe" element={<Detalle><InformePage /></Detalle>} />
+          <Route path="/mas/biblioteca" element={<Detalle><BibliotecaPage /></Detalle>} />
+          <Route path="/mas/ejercicio/:id" element={<Detalle><FichaPage /></Detalle>} />
+          <Route path="/mas/objetivos" element={<Detalle><ObjetivosPage /></Detalle>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
