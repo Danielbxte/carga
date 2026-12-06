@@ -5,7 +5,7 @@ import {
   bloquesDe7Dias, estadoObjetivo, formatearDuracion, hoyLocal, lunesDe, objetivoDe, racha, sumarDias,
   volumenPorMusculo, type EstadoObjetivo,
 } from '../../dominio/index.ts';
-import { PREDEFINIDAS, useBiblioteca, useBorrador, useEntrenos, useEntrenosFilas, useMusculos, useObjetivosPersonalizados, usePerfil, useRutinas, type Predefinida } from '../../datos/index.ts';
+import { PREDEFINIDAS, useBiblioteca, useBorrador, useEntrenos, useEntrenosFilas, useMusculos, useObjetivosPersonalizados, usePerfil, usePlanes, useRutinas, type Predefinida } from '../../datos/index.ts';
 import { iniciarEntreno, iniciarPredefinida } from '../entreno/acciones.ts';
 import { BloqueEmpezar, type Eleccion } from './BloqueEmpezar.tsx';
 import { GRUPOS } from '../mas/acciones.ts';
@@ -27,6 +27,7 @@ function semanaISO(d: Date): string {
 export function InicioPage() {
   const navegar = useNavigate();
   const rutinas = useRutinas();
+  const planes = usePlanes();
   const biblioteca = useBiblioteca();
   const entrenos = useEntrenos();
   const filas = useEntrenosFilas();
@@ -104,8 +105,8 @@ export function InicioPage() {
                   height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   background: t === 'completo' ? 'var(--ink)' : t === 'parcial' ? 'var(--haze)' : 'rgba(10, 10, 11, 0.38)',
                   outline: d === hoy ? '2px solid var(--ink)' : 'none', outlineOffset: t ? 2 : -2,
-                  color: t ? 'var(--ground)' : 'var(--ink)', font: `${t ? 600 : 400} 11px var(--font-mono)`, letterSpacing: '0.08em',
-                }}>{'LMXJVSD'[i]}</span>
+                  color: t ? 'var(--ground)' : 'var(--ink)', font: `${t ? 600 : 400} 11px var(--font-mono)`, letterSpacing: '0.08em', position: 'relative',
+                }}>{'LMXJVSD'[i]}{!t && d >= hoy && planes.has(d) ? <i aria-hidden="true" style={{ position: 'absolute', right: 3, bottom: 3, width: 5, height: 5, borderRadius: '50%', background: 'var(--ink)' }} /> : null}</span>
               );
             })}
           </span>
@@ -114,7 +115,7 @@ export function InicioPage() {
 
       <div className="pantalla__contenido" onClick={() => setTocado(null)}>
         <BloqueEmpezar etiqueta={etiqueta} enCurso={!!borrador} rutinas={rutinas} predefinidas={predefinidas}
-          ultimaRutinaId={ultimaRutinaId} alSeguir={() => navegar('/entreno')} alEmpezar={(e) => void empezar(e)} />
+          ultimaRutinaId={ultimaRutinaId} planHoy={planes.get(hoy) ? (planes.get(hoy)!.rutina_id ? { tipo: 'rutina', id: planes.get(hoy)!.rutina_id! } : { tipo: 'predefinida', id: planes.get(hoy)!.predefinida ?? '' }) : null} alSeguir={() => navegar('/entreno')} alEmpezar={(e) => empezar(e)} />
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h2 className="subtitulo" style={{ textAlign: 'center' }}>Series</h2>

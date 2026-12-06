@@ -86,7 +86,6 @@ export function RutinaPage() {
             </div>
           </div>
         ) : null}
-        <span className="c-label">TOCA UN EJERCICIO PARA AJUSTARLO · ≡ PARA ORDENAR</span>
         <ListaOrdenable
           elementos={lineas}
           clave={(l) => l.id}
