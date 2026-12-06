@@ -51,7 +51,7 @@ export function MasPage() {
   return (
     <>
       <Cabecera izquierda="//// MÁS" derecha="CARGA 1.0"><Titulo>Más</Titulo></Cabecera>
-      <div className="pantalla__contenido">
+      <div className="pantalla__contenido pantalla__contenido--secciones">
         <span className="c-label">ENTRENAMIENTO</span>
         <div>
           <FilaMenu texto="Rutinas" detalle={String(rutinas.length)} a="/mas/rutinas" />
