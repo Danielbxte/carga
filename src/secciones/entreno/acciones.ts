@@ -120,10 +120,10 @@ export async function terminarEntreno(b: Borrador, pesoCorporal: number | null):
 }
 
 /** Valoración del resumen final (1–10). */
-export async function valorarEntreno(id: string, calidad: number | null, dificultad: number | null): Promise<void> {
+export async function valorarEntreno(id: string, valores: { calidad?: number | null; dificultad?: number | null; sueno?: number | null; alimentacion?: number | null }): Promise<void> {
   const e = await db.entrenos.get(id);
   if (!e) return;
-  await guardar('entrenos', [{ ...e, calidad, dificultad }]);
+  await guardar('entrenos', [{ ...e, ...valores }]);
   pedirSincronizacion(500);
 }
 

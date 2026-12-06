@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  diferencia, estaEstancado, sesionesDeEjercicio, sugerirEjercicio, ultimaVez,
+  diferencia, estaEstancado, sesionesDeEjercicio, ultimaVez,
   type Diferencia, type SugerenciaEjercicio, type UltimaVez,
 } from '../../dominio/index.ts';
 import { useBiblioteca, useBorrador, useEjerciciosFilas, useEntrenos, usePerfil, usePesos, type Borrador, type EjercicioFila } from '../../datos/index.ts';
 import { guardarBorrador, seriesIniciales } from './acciones.ts';
 import { pitar, prepararAudio } from './usePitido.ts';
-import type { ValoresSerie } from '../../ui/index.ts';
+import { vibrar, type ValoresSerie } from '../../ui/index.ts';
 
 const idx = (b: Borrador) => Math.min(b.activo, Math.max(0, b.ejercicios.length - 1));
 const formato = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
@@ -75,7 +75,7 @@ export function useEntreno() {
   const restante = finDescanso ? Math.max(0, (finDescanso - ahora) / 1000) : perfil.descanso_seg;
   const descansoTerminado = finDescanso !== null && restante <= 0;
   useEffect(() => {
-    if (descansoTerminado && pitado.current !== finDescanso) { pitado.current = finDescanso; pitar(); }
+    if (descansoTerminado && pitado.current !== finDescanso) { pitado.current = finDescanso; pitar(); vibrar(); }
   }, [descansoTerminado, finDescanso]);
 
   const vista = useMemo((): EjercicioVista[] => {
@@ -83,11 +83,8 @@ export function useEntreno() {
     return borrador.ejercicios.map((e) => {
       const ficha = fichaPorId.get(e.ejercicio_id);
       const anterior = ultimaVez(entrenos, e.ejercicio_id);
-      const reglas = {
-        repsMin: ficha?.reps_min ?? 8, repsMax: ficha?.reps_max ?? 14, rirObjetivo: perfil.rir_objetivo,
-        subirCon: perfil.sug_subir, bajarSi: perfil.sug_bajar,
-      };
-      const sugerencia = perfil.sugerencias && anterior ? sugerirEjercicio(anterior.series, reglas) : null;
+      // La sugerencia de pesos se quitó: las pistas en gris son siempre lo de la última vez
+      const sugerencia = null as SugerenciaEjercicio | null;
       const valores = sesionesDeEjercicio(entrenos, biblioteca, e.ejercicio_id)
         .map((x) => (perfil.estanc_metrica === 'carga' ? x.cargaMaxima : perfil.estanc_metrica === 'tonelaje' ? x.tonelaje : x.mejorRm))
         .filter((r): r is number => r !== null);
@@ -148,6 +145,7 @@ export function useEntreno() {
         const recienHecha = llena && !s.hecha && (campo === 'rir' || s.drop);
         s.hecha = llena;
         if (recienHecha) {
+          vibrar();
           const segundos = fichaPorId.get(e.ejercicio_id)?.descanso_seg ?? perfil.descanso_seg;
           b.fin_descanso = Date.now() + segundos * 1000;
         }
@@ -185,6 +183,14 @@ export function useEntreno() {
       const primero = b.ejercicios.length;
       for (const id of ids) b.ejercicios.push({ ejercicio_id: id, series: seriesIniciales(entrenos ?? [], id) });
       b.activo = primero;
+      return b;
+    }),
+    /** Mueve un ejercicio a otra posición (con sus series); el que estabas viendo sigue siendo el activo. */
+    moverEjercicio: (desde: number, hasta: number) => cambiar((b) => {
+      const activo = b.ejercicios[idx(b)];
+      const [e] = b.ejercicios.splice(desde, 1);
+      b.ejercicios.splice(hasta, 0, e);
+      b.activo = Math.max(0, b.ejercicios.indexOf(activo));
       return b;
     }),
     cambiarEjercicio: (ejercicioId: string) => cambiar((b) => { b.ejercicios[idx(b)].ejercicio_id = ejercicioId; return b; }),

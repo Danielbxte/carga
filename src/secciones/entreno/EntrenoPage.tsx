@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { Aviso, BarraSuperior, Boton, Descanso, Dialogo, FichaEjercicio, FilaSerie, HojaAcciones, Sugerencia } from '../../ui/index.ts';
+import { Aviso, BarraSuperior, Boton, Descanso, Dialogo, FichaEjercicio, FilaSerie, HojaAcciones, TiraOrdenable } from '../../ui/index.ts';
 import { formatearDuracion } from '../../dominio/index.ts';
 import { usePerfil } from '../../datos/index.ts';
 import { useEntreno } from './useEntreno.ts';
@@ -24,6 +24,8 @@ export function EntrenoPage() {
   const [menu, setMenu] = useState<Menu>(null);
   const [confirmar, setConfirmar] = useState<Confirmacion>(null);
   const [elegir, setElegir] = useState<Elegir>(null);
+  // «Siguiente» en el último ejercicio: pregunta si quieres añadir otro
+  const [preguntarNuevo, setPreguntarNuevo] = useState(false);
   const terminando = useRef(false);
   /** Capas que se abren encima del entreno (sin salir de él). */
   const [capa, setCapa] = useState<'historial' | 'ficha' | null>(null);
@@ -59,14 +61,14 @@ export function EntrenoPage() {
         <Descanso segundos={e.descanso.restante} terminado={e.descanso.terminado} alRestar={e.restarDescanso} alSumar={e.sumarDescanso} alSaltar={e.saltarDescanso} />
       </div>
 
-      <div style={{ display: 'flex', gap: 8, padding: '6px 12px', overflowX: 'auto' }}>
+      <TiraOrdenable alMover={e.moverEjercicio}>
         {b.ejercicios.map((x, i) => (
-          <FichaEjercicio key={`${x.ejercicio_id}-${i}`} numero={i + 1} siglas={e.vista[i]?.ficha?.siglas ?? '—'} activa={i === e.activo} hecha={e.vista[i]?.hecho ?? false} alPulsar={() => e.irA(i)} />
+          <FichaEjercicio key={`${x.ejercicio_id}-${i}`} orden={i} numero={i + 1} siglas={e.vista[i]?.ficha?.siglas ?? '—'} activa={i === e.activo} hecha={e.vista[i]?.hecho ?? false} alPulsar={() => e.irA(i)} />
         ))}
         <button type="button" className="c-tile" onClick={() => setElegir('añadir')} aria-label="Añadir ejercicio" style={{ flex: 'none', cursor: 'pointer', justifyContent: 'center', alignItems: 'center' }}>
           <span className="c-tile__abbr">+</span>
         </button>
-      </div>
+      </TiraOrdenable>
 
       {actual && ficha ? (
         <div className="pantalla__contenido" style={{ padding: '12px 12px 0', gap: 12 }}>
@@ -80,9 +82,6 @@ export function EntrenoPage() {
           </div>
 
           {actual.estancado ? <Aviso tipo="error" texto={`ESTANCADO · ${perfil.estanc_sesiones} SESIONES SIN MEJORAR ${perfil.estanc_metrica === 'carga' ? 'LA CARGA MÁXIMA' : perfil.estanc_metrica === 'tonelaje' ? 'EL VOLUMEN DE CARGA' : 'EL 1RM ESTIMADO'}`} /> : null}
-          {actual.sugerencia ? (
-            <Sugerencia titulo={actual.sugerencia.titulo} usando={actual.usandoSugerencia} alAlternar={e.alternarSugerencia} />
-          ) : null}
 
           <div className="c-setrow">
             <span /><span className="c-label" style={{ textAlign: 'center' }}>PESO</span><span className="c-label" style={{ textAlign: 'center' }}>REP.</span><span className="c-label" style={{ textAlign: 'center' }}>RIR</span><span />
@@ -108,8 +107,8 @@ export function EntrenoPage() {
         <button type="button" disabled={e.activo === 0} onClick={() => e.irA(e.activo - 1)} className="c-label"
           style={{ background: 'none', border: 0, minHeight: 48, textAlign: 'left', padding: 0, color: 'var(--ink)', letterSpacing: '0.12em', opacity: e.activo === 0 ? 0.3 : 1, cursor: 'pointer' }}>← ANTERIOR</button>
         <span className="c-label" style={{ letterSpacing: '0.12em' }}>{String(e.activo + 1).padStart(2, '0')} / {String(b.ejercicios.length).padStart(2, '0')}</span>
-        <button type="button" disabled={e.activo >= b.ejercicios.length - 1} onClick={() => e.irA(e.activo + 1)} className="c-label"
-          style={{ background: 'none', border: 0, minHeight: 48, textAlign: 'right', padding: 0, color: 'var(--ink)', letterSpacing: '0.12em', opacity: e.activo >= b.ejercicios.length - 1 ? 0.3 : 1, cursor: 'pointer' }}>SIGUIENTE →</button>
+        <button type="button" onClick={() => (e.activo >= b.ejercicios.length - 1 ? setPreguntarNuevo(true) : e.irA(e.activo + 1))} className="c-label"
+          style={{ background: 'none', border: 0, minHeight: 48, textAlign: 'right', padding: 0, color: 'var(--ink)', letterSpacing: '0.12em', cursor: 'pointer' }}>SIGUIENTE →</button>
       </nav>
 
       <HojaAcciones
@@ -147,6 +146,7 @@ export function EntrenoPage() {
         titulo={confirmar === 'terminar' ? '¿Terminar la sesión?' : confirmar === 'descartar' ? '¿Descartar el entrenamiento?' : confirmar === 'quitar-ejercicio' ? `¿Quitar ${ficha?.nombre.toLowerCase() ?? 'el ejercicio'}?` : '¿Borrar la serie?'}
         texto={confirmar === 'terminar' ? 'Se guarda el entrenamiento y verás el resumen. Desde el resumen podrás volver para seguir apuntando.' : confirmar === 'descartar' ? (b.ejercicios.some((x) => x.series.some((s) => s.hecha)) ? 'No se guardará nada de lo apuntado hoy. No se puede deshacer.' : 'No has completado ninguna serie, así que no hay nada que guardar.') : confirmar === 'quitar-ejercicio' ? 'Solo de este entrenamiento; la rutina no cambia. Se pierden sus series de hoy.' : 'Se borran su peso, reps y RIR.'}
         confirmar={confirmar === 'terminar' ? 'Terminar' : confirmar === 'descartar' ? 'Descartar' : confirmar === 'quitar-ejercicio' ? 'Quitar' : 'Borrar'}
+        peligro={confirmar !== 'terminar'}
         alCancelar={() => setConfirmar(null)}
         alConfirmar={async () => {
           if (confirmar === 'terminar') { setConfirmar(null); await terminar(); return; }
@@ -156,6 +156,10 @@ export function EntrenoPage() {
           setConfirmar(null);
         }}
       />
+      <Dialogo peligro={false} abierto={preguntarNuevo} titulo="¿Quieres empezar un nuevo ejercicio?"
+        texto="Has llegado al último ejercicio. Elige uno de la biblioteca y entrará al final de la lista."
+        confirmar="Añadir ejercicio" alCancelar={() => setPreguntarNuevo(false)}
+        alConfirmar={() => { setPreguntarNuevo(false); setElegir('añadir'); }} />
       <ElegirEjercicio
         abierta={elegir !== null}
         varios={elegir === 'añadir'}

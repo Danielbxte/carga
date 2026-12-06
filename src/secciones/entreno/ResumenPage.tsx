@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, transicionDeColor, type Intensidad } from '../../ui/index.ts';
-import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, ultimaVez } from '../../dominio/index.ts';
+import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, transicionDeColor, vibrar, type Intensidad } from '../../ui/index.ts';
+import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, textoHorario, ultimaVez } from '../../dominio/index.ts';
 import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, usePerfil } from '../../datos/index.ts';
 import { reabrirEntreno, valorarEntreno } from './acciones.ts';
 import { actualizarRutina, cambiosDeRutina, lineasDeEntreno, pendientesDe, rutinaDesdeEntreno } from '../inicio/acciones.ts';
 
-const kilos = (kg: number) => `${new Intl.NumberFormat('es-ES').format(Math.round(kg))} kg`;
 
 /**
  * Resumen al terminar: cifras y variación, valoraciones (se recogen solas al responder),
@@ -22,6 +21,8 @@ export function ResumenPage() {
   const perfil = usePerfil();
   const [calidad, setCalidad] = useState<number | null>(null);
   const [dificultad, setDificultad] = useState<number | null>(null);
+  const [sueno, setSueno] = useState<number | null>(null);
+  const [alimentacion, setAlimentacion] = useState<number | null>(null);
   const [tocado, setTocado] = useState<number | null>(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
   const [nombreRutina, setNombreRutina] = useState('');
@@ -87,7 +88,11 @@ export function ResumenPage() {
   const cambio = anterior ? cambioPorcentual(resumen.tonelaje, anterior.tonelaje) : null;
   const musculoTocado = musculos.find((m) => m.id === tocado && datos.intensidad.has(m.id));
 
-  const valorar = (c: number | null, d: number | null) => { setCalidad(c); setDificultad(d); void valorarEntreno(fila.id, c, d); };
+  const valorar = (campo: 'calidad' | 'dificultad' | 'sueno' | 'alimentacion', v: number | null) => {
+    vibrar();
+    ({ calidad: setCalidad, dificultad: setDificultad, sueno: setSueno, alimentacion: setAlimentacion })[campo](v);
+    void valorarEntreno(fila.id, { [campo]: v });
+  };
   const volver = async () => { await reabrirEntreno(fila.id); navegar('/entreno', { replace: true }); };
   const guardarRutina = async (incluir: boolean) => {
     setPreguntar(null); setGuardando(true);
@@ -108,12 +113,12 @@ export function ResumenPage() {
   return (
     <div className="pantalla" onClick={() => setTocado(null)}>
       <Cabecera izquierda="VOLVER AL ENTRENAMIENTO" alVolver={() => void volver()} derecha={resumen.duracion !== null ? formatearDuracion(resumen.duracion) : undefined}>
-        <span className="c-label">ENTRENAMIENTO TERMINADO</span>
+        <span className="c-label">ENTRENAMIENTO TERMINADO{textoHorario(fila.inicio, fila.fin) ? ` · ${textoHorario(fila.inicio, fila.fin)}` : ''}</span>
         <Titulo>{fila.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
           <Dato valor={String(resumen.series)} etiqueta="SERIES" tono="cabecera" />
           <Dato valor={String(resumen.reps)} etiqueta="REPETICIONES" tono="cabecera" />
-          <Dato valor={kilos(resumen.tonelaje)} etiqueta="TONELAJE" tono="cabecera" />
+          <Dato valor={new Intl.NumberFormat('es-ES').format(Math.round(resumen.tonelaje))} etiqueta="KG · TONELAJE" tono="cabecera" />
         </div>
       </Cabecera>
 
@@ -122,11 +127,13 @@ export function ResumenPage() {
           <Dato valor={`${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${Math.abs(cambio)} %`} etiqueta="TONELAJE FRENTE A LA ÚLTIMA VEZ" tono={cambio > 0 ? 'sube' : cambio < 0 ? 'baja' : 'normal'} />
         ) : null}
 
-        <Valoracion etiqueta="CALIDAD" pregunta="¿QUÉ TAL HA IDO?" valor={calidad} alResponder={(v) => valorar(v, dificultad)} />
-        <Valoracion etiqueta="DIFICULTAD" pregunta="¿CUÁNTO TE HA COSTADO?" valor={dificultad} alResponder={(v) => valorar(calidad, v)} />
+        <Valoracion etiqueta="CALIDAD" pregunta="¿QUÉ TAL HA IDO?" valor={calidad} alResponder={(v) => valorar('calidad', v)} />
+        <Valoracion etiqueta="DIFICULTAD" pregunta="¿CUÁNTO TE HA COSTADO?" valor={dificultad} alResponder={(v) => valorar('dificultad', v)} />
+        <Valoracion etiqueta="SUEÑO" pregunta="¿QUÉ TAL HAS DORMIDO?" valor={sueno} alResponder={(v) => valorar('sueno', v)} />
+        <Valoracion etiqueta="ALIMENTACIÓN" pregunta="¿QUÉ TAL HAS COMIDO?" valor={alimentacion} alResponder={(v) => valorar('alimentacion', v)} />
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="cabecera__fila"><h2 className="subtitulo">Músculos trabajados</h2><span className="c-label">TOCA UNA ZONA</span></div>
+          <div className="cabecera__fila"><h2 className="subtitulo">Músculos trabajados</h2></div>
           <MapaCuerpo intensidad={datos.intensidad} leyenda={['DIRECTO', 'INDIRECTO']} seleccionado={tocado} alTocar={(m) => setTocado(m === tocado ? null : m)} />
           {musculoTocado ? (
             <div onClick={(e) => e.stopPropagation()} style={{ borderTop: '1px solid var(--hairline)', animation: 'c-sheet-in var(--dur-enter) var(--ease-ios) both' }}>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { indexar, puntuar, type Indice } from '../../dominio/index.ts';
 import { db, useEjerciciosFilas, useMusculos, usePerfil, type Musculo, type TipoCarga } from '../../datos/index.ts';
+import { useSalida } from '../../ui/index.ts';
 import { fichaNueva, GRUPOS, guardarFicha } from '../mas/acciones.ts';
 
 /**
@@ -73,7 +74,8 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
     return exactos.length ? { lista: exactos, parecidos: false } : { lista: puntuar_(true).slice(0, 12), parecidos: true };
   }, [ejercicios, indices, texto, filtro, grupo]);
 
-  if (!abierta) return null;
+  const { montada, saliendo } = useSalida(abierta);
+  if (!montada) return null;
 
   const limpiar = () => { setTexto(''); setElegidos([]); setFiltro(null); setCreando(false); };
   const cerrar = () => { limpiar(); alCerrar(); };
@@ -85,7 +87,7 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
   const alCrear = (id: string) => { setCreando(false); setTexto(''); tocar(id); };
 
   return (
-    <div className="capa c-scrim" onClick={cerrar}>
+    <div className={`capa c-scrim${saliendo ? ' saliendo' : ''}`} onClick={saliendo ? undefined : cerrar}>
       <div className="c-actionsheet" role="dialog" aria-label={titulo} onClick={(e) => e.stopPropagation()}
         style={{ height: '90dvh', paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
         <span className="c-actionsheet__grip" />
@@ -119,7 +121,7 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
                     style={{
                       display: 'grid', gridTemplateColumns: '32px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, width: '100%',
                       minHeight: 56, padding: '0 10px', border: 0, borderBottom: '1px solid var(--hairline)', textAlign: 'left', cursor: 'pointer',
-                      background: n ? 'var(--accent)' : 'transparent', color: n ? 'var(--ground)' : 'var(--ink)',
+                      background: n ? 'var(--accent)' : 'transparent', color: n ? 'var(--on-accent)' : 'var(--ink)',
                       transition: 'background-color 160ms var(--ease-ios)',
                     }}>
                     <span style={{
