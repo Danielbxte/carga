@@ -69,22 +69,14 @@ export function MasPage() {
             control={<Selector etiqueta="entrenamientos por semana" valor={perfil.objetivo_semanal} min={1} max={7} alCambiar={(v) => cambiar({ objetivo_semanal: v })} />} />
         </div>
 
-        <span className="c-label">SUGERENCIA DE CARGA</span>
+        <span className="c-label">OBJETIVO DE CADA SERIE</span>
         <div>
-          <FilaMenu texto="Sugerencias" detalle={`DOBLE PROGRESIÓN · RIR ${perfil.rir_objetivo}`}
-            control={<Interruptor etiqueta="Sugerencias de carga" activo={perfil.sugerencias} alCambiar={(v) => cambiar({ sugerencias: v })} />} />
-          <div style={{ opacity: perfil.sugerencias ? 1 : 0.45, pointerEvents: perfil.sugerencias ? undefined : 'none' }}>
-            <FilaMenu texto="RIR objetivo" detalle="EL QUE BUSCAN LAS SUGERENCIAS"
-              control={<Selector etiqueta="RIR objetivo" valor={perfil.rir_objetivo} min={0} max={4} alCambiar={(v) => cambiar({ rir_objetivo: v })} />} />
-            <FilaMenu texto="Repeticiones mínimas" detalle="EJERCICIOS NUEVOS"
-              control={<Selector etiqueta="repeticiones mínimas por defecto" valor={perfil.sug_reps_min} min={1} max={perfil.sug_reps_max - 1} alCambiar={(v) => cambiar({ sug_reps_min: v })} />} />
-            <FilaMenu texto="Repeticiones máximas" detalle="EJERCICIOS NUEVOS"
-              control={<Selector etiqueta="repeticiones máximas por defecto" valor={perfil.sug_reps_max} min={perfil.sug_reps_min + 1} max={50} alCambiar={(v) => cambiar({ sug_reps_max: v })} />} />
-            <Opciones texto="Subir carga cuando llegue al máximo" valor={perfil.sug_subir} alCambiar={(v) => cambiar({ sug_subir: v })}
-              opciones={[{ valor: 'primera', texto: 'LA 1.ª SERIE' }, { valor: 'todas', texto: 'TODAS' }]} />
-            <Opciones texto="Bajar carga si no llega al mínimo" valor={perfil.sug_bajar} alCambiar={(v) => cambiar({ sug_bajar: v })}
-              opciones={[{ valor: 1, texto: '1 SERIE' }, { valor: 2, texto: '2 SERIES' }, { valor: 0, texto: 'TODAS' }]} />
-          </div>
+          <FilaMenu texto="RIR objetivo" detalle="REPETICIONES EN RESERVA QUE BUSCAS"
+            control={<Selector etiqueta="RIR objetivo" valor={perfil.rir_objetivo} min={0} max={4} alCambiar={(v) => cambiar({ rir_objetivo: v })} />} />
+          <FilaMenu texto="Repeticiones mínimas" detalle="EJERCICIOS NUEVOS"
+            control={<Selector etiqueta="repeticiones mínimas por defecto" valor={perfil.sug_reps_min} min={1} max={perfil.sug_reps_max - 1} alCambiar={(v) => cambiar({ sug_reps_min: v })} />} />
+          <FilaMenu texto="Repeticiones máximas" detalle="EJERCICIOS NUEVOS"
+            control={<Selector etiqueta="repeticiones máximas por defecto" valor={perfil.sug_reps_max} min={perfil.sug_reps_min + 1} max={50} alCambiar={(v) => cambiar({ sug_reps_max: v })} />} />
         </div>
 
         <span className="c-label">AVISO DE ESTANCAMIENTO</span>
@@ -137,7 +129,7 @@ export function MasPage() {
         </div>
       </div>
 
-      <Dialogo abierto={aviso !== null} titulo="Restaurar copia" texto={aviso ?? ''} confirmar="Vale" alConfirmar={() => setAviso(null)} alCancelar={() => setAviso(null)} />
+      <Dialogo peligro={false} abierto={aviso !== null} titulo="Restaurar copia" texto={aviso ?? ''} confirmar="Vale" alConfirmar={() => setAviso(null)} alCancelar={() => setAviso(null)} />
       <Dialogo abierto={confirmarSalir} titulo="¿Cerrar sesión?" texto="Se borra la copia de este móvil. Tus datos siguen en tu cuenta; los cambios sin subir se perderían." confirmar="Cerrar sesión"
         alCancelar={() => setConfirmarSalir(false)} alConfirmar={() => void salir()} />
     </>

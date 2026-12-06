@@ -195,8 +195,8 @@ export function FichaEditor({ id, volver, alSalir, alBorrar, alNoExiste }: Props
         <span className="c-label">AL GUARDAR SE RECALCULA EL VOLUMEN DE LOS ENTRENOS ANTIGUOS.</span>
       </div>
 
-      <Dialogo abierto={error !== null} titulo="Falta algo" texto={error ?? ''} confirmar="Vale" alConfirmar={() => setError(null)} alCancelar={() => setError(null)} />
-      <Dialogo abierto={restaurando} titulo="¿Restaurar el original?" texto="Vuelven nombre, músculos, factores, repeticiones, descanso y tipo de carga a como venían en la biblioteca. Tu nota no se toca." confirmar="Restaurar"
+      <Dialogo peligro={false} abierto={error !== null} titulo="Falta algo" texto={error ?? ''} confirmar="Vale" alConfirmar={() => setError(null)} alCancelar={() => setError(null)} />
+      <Dialogo peligro={false} abierto={restaurando} titulo="¿Restaurar el original?" texto="Vuelven nombre, músculos, factores, repeticiones, descanso y tipo de carga a como venían en la biblioteca. Tu nota no se toca." confirmar="Restaurar"
         alCancelar={() => setRestaurando(false)} alConfirmar={() => void restaurar()} />
       <Dialogo abierto={confirmar} titulo={`¿Borrar ${ficha.nombre.toLowerCase()}?`} texto="Desaparece de la biblioteca y de tus rutinas. Los entrenamientos ya hechos con él se conservan." confirmar="Borrar"
         alCancelar={() => setConfirmar(false)} alConfirmar={async () => { await borrarEjercicio(ficha.id); alBorrar?.(); }} />

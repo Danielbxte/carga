@@ -2,10 +2,10 @@ import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Segmentado, useRecordado } from '../../ui/index.ts';
 import {
-  bloquesDe7Dias, diasEntre, hoyLocal, lunesDe, objetivoDe, progresoMedioPorBloque, racha, resumirEntreno,
-  sesionesDeEjercicio, sumarDias, volumenPorMusculo, type Bloque,
+  bloquesDe7Dias, diasEntre, franjaDe, hoyLocal, lunesDe, objetivoDe, progresoMedioPorBloque, racha, resumirEntreno,
+  sesionesDeEjercicio, sumarDias, volumenPorMusculo, CONFIG_MEDIDAS_INICIAL, nombreDeTipo, type Bloque,
 } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
+import { useBiblioteca, useEntrenos, useEntrenosFilas, useMedidas, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
 
 type Periodo = '1m' | '3m' | '6m' | '1a';
 const SEMANAS: Record<Periodo, number> = { '1m': 5, '3m': 13, '6m': 26, '1a': 52 };
@@ -34,6 +34,7 @@ export function InformePage() {
   const perfil = usePerfil();
   const personalizados = useObjetivosPersonalizados();
   const pesos = usePesos();
+  const medidas = useMedidas();
   const hoy = hoyLocal();
 
   const d = useMemo(() => {
@@ -99,11 +100,35 @@ export function InformePage() {
       calidad: media(valorados.map((x) => x.calidad)), dificultad: media(valorados.map((x) => x.dificultad)),
       calidadAntes: media(previos.map((x) => x.calidad)), dificultadAntes: media(previos.map((x) => x.dificultad)),
       lineaCalidad: semanal('calidad'), lineaDificultad: semanal('dificultad'),
+      sueno: media(valorados.map((x) => x.sueno ?? null)), alimentacion: media(valorados.map((x) => x.alimentacion ?? null)),
     };
 
+    // Cuándo entrenas: mañana, tarde o noche, con lo que valoraste en cada franja
+    const franjas = (['mañana', 'tarde', 'noche'] as const).map((f) => {
+      const de = valorados.filter((x) => franjaDe(x.inicio) === f);
+      return { f, n: de.length, calidad: media(de.map((x) => x.calidad)), dificultad: media(de.map((x) => x.dificultad)) };
+    }).filter((x) => x.n > 0);
+
     const pesosPeriodo = pesos.filter((p) => p.fecha >= desde && p.fecha <= hoy).map((p) => ({ fecha: p.fecha, valor: Number(p.valor) }));
-    return { semanas, desde, actual, previo, diasHechos, semanasCal, rachaActual, filasMusculo, ejercicios, sensaciones, pesosPeriodo };
-  }, [biblioteca, entrenos, filas, musculos, perfil, personalizados, pesos, periodo, hoy]);
+
+    // Medidas: solo las que te has tomado con constancia (al menos 4 veces en el periodo)
+    const configMed = perfil.medidas ?? CONFIG_MEDIDAS_INICIAL;
+    const filasMedida = [...medidas.entries()]
+      .map(([tipo, lista]) => ({ tipo, nombre: nombreDeTipo(tipo, configMed), unidad: lista[0]?.unidad ?? 'cm', puntos: lista.filter((r) => r.fecha >= desde && r.fecha <= hoy).map((r) => ({ fecha: r.fecha, valor: Number(r.valor) })) }))
+      .filter((m) => m.puntos.length >= 4);
+    const cambioPeso = pesosPeriodo.length > 1 ? pesosPeriodo.at(-1)!.valor - pesosPeriodo[0].valor : null;
+    const cintura = filasMedida.find((m) => m.tipo === 'cintura') ?? null;
+    const cambioCintura = cintura ? cintura.puntos.at(-1)!.valor - cintura.puntos[0].valor : null;
+    let pista: string | null = null;
+    if (cambioPeso !== null && cambioCintura !== null) {
+      if (cambioPeso >= 0.5 && Math.abs(cambioCintura) < 0.6) pista = 'La cintura apenas cambia mientras el peso sube.';
+      else if (cambioPeso <= -0.5 && cambioCintura <= -0.6) pista = 'Bajan a la vez el peso y la cintura.';
+      else if (cambioPeso >= 0.5 && cambioCintura >= 1) pista = 'Suben a la vez el peso y la cintura.';
+      else if (Math.abs(cambioPeso) < 0.5 && cambioCintura <= -0.6) pista = 'La cintura baja con el peso casi igual.';
+    }
+    const medidasInf = { filas: filasMedida, cambioPeso, cintura, pista };
+    return { semanas, desde, actual, previo, diasHechos, semanasCal, rachaActual, filasMusculo, ejercicios, sensaciones, franjas, pesosPeriodo, medidasInf };
+  }, [biblioteca, entrenos, filas, musculos, perfil, personalizados, pesos, medidas, periodo, hoy]);
 
   return (
     <div className="informe-pantalla">
@@ -165,7 +190,7 @@ export function InformePage() {
                 </Fila>
               ))}
             </div>
-            <div className="inf-leyenda inf-mono"><span style={{ ['--c' as string]: '#3d6fd1' }}>COMPLETO</span><span style={{ ['--c' as string]: '#c9d7f4' }}>PARCIAL</span><span style={{ ['--c' as string]: '#eef0f3' }}>DESCANSO</span></div>
+            <div className="inf-leyenda inf-mono"><span style={{ ['--c' as string]: '#0b3cb4' }}>COMPLETO</span><span style={{ ['--c' as string]: '#c9d7f4' }}>PARCIAL</span><span style={{ ['--c' as string]: '#eef0f3' }}>DESCANSO</span></div>
 
             {d.filasMusculo.length ? (
               <>
@@ -221,7 +246,7 @@ export function InformePage() {
                     <Celda valor={d.sensaciones.calidad != null ? uno.format(d.sensaciones.calidad) : '—'} etiqueta="CALIDAD MEDIA"
                       cambio={d.sensaciones.calidad != null && d.sensaciones.calidadAntes != null ? signo(d.sensaciones.calidad - d.sensaciones.calidadAntes) : null}
                       sube={(d.sensaciones.calidad ?? 0) >= (d.sensaciones.calidadAntes ?? 0)} borde />
-                    <Linea valores={d.sensaciones.lineaCalidad} color="#3d6fd1" desde={d.desde} />
+                    <Linea valores={d.sensaciones.lineaCalidad} color="#0b3cb4" desde={d.desde} />
                   </div>
                   <div>
                     <Celda valor={d.sensaciones.dificultad != null ? uno.format(d.sensaciones.dificultad) : '—'} etiqueta="DIFICULTAD MEDIA"
@@ -230,7 +255,33 @@ export function InformePage() {
                     <Linea valores={d.sensaciones.lineaDificultad} color="#0a0a0b" desde={d.desde} />
                   </div>
                 </div>
+                {d.sensaciones.sueno != null || d.sensaciones.alimentacion != null ? (
+                  <div className="inf-datos" style={{ marginTop: 14 }}>
+                    <Celda valor={d.sensaciones.sueno != null ? uno.format(d.sensaciones.sueno) : '—'} etiqueta="SUEÑO MEDIO" />
+                    <Celda valor={d.sensaciones.alimentacion != null ? uno.format(d.sensaciones.alimentacion) : '—'} etiqueta="ALIMENTACIÓN MEDIA" />
+                  </div>
+                ) : null}
                 <p className="inf-nota">Media por semana. Si la dificultad sube mientras el progreso se frena, puede ser momento de una semana más suave.</p>
+              </>
+            ) : null}
+
+            {d.franjas.length ? (
+              <>
+                <h2>Cuándo entrenas <small>SEGÚN LA HORA DE INICIO</small></h2>
+                <table className="inf-tabla">
+                  <thead><tr><th>Franja</th><th className="d">Entrenos</th><th className="d">Calidad</th><th className="d">Dificultad</th></tr></thead>
+                  <tbody>
+                    {d.franjas.map((x) => (
+                      <tr key={x.f}>
+                        <td style={{ textTransform: 'capitalize' }}>{x.f}</td>
+                        <td className="d">{x.n}</td>
+                        <td className="d">{x.calidad != null ? uno.format(x.calidad) : '—'}</td>
+                        <td className="d">{x.dificultad != null ? uno.format(x.dificultad) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="inf-nota">Mañana hasta las 14:00, tarde hasta las 21:00 y noche a partir de entonces.</p>
               </>
             ) : null}
 
@@ -245,6 +296,40 @@ export function InformePage() {
                   </div>
                   {d.pesosPeriodo.length > 1 ? <GraficaPeso puntos={d.pesosPeriodo} /> : null}
                 </div>
+              </>
+            ) : null}
+
+            {d.medidasInf.filas.length ? (
+              <>
+                <h2>Medidas <small>CON 4 O MÁS MEDICIONES EN EL PERIODO</small></h2>
+                <table className="inf-tabla">
+                  <thead><tr><th>Medida</th><th className="d">Inicio</th><th className="d">Ahora</th><th className="d">Cambio</th></tr></thead>
+                  <tbody>
+                    {d.medidasInf.filas.map((m) => {
+                      const c = m.puntos.at(-1)!.valor - m.puntos[0].valor;
+                      return (
+                        <tr key={m.tipo}>
+                          <td>{m.nombre}</td>
+                          <td className="d">{uno.format(m.puntos[0].valor)}</td>
+                          <td className="d"><b>{uno.format(m.puntos.at(-1)!.valor)}</b></td>
+                          <td className="d">{signo(c)} {m.unidad}</td>
+                        </tr>
+                      );
+                    })}
+                    {d.medidasInf.cambioPeso !== null ? (
+                      <tr><td>Peso corporal</td><td className="d">{uno.format(d.pesosPeriodo[0].valor)}</td><td className="d"><b>{uno.format(d.pesosPeriodo.at(-1)!.valor)}</b></td><td className="d">{signo(d.medidasInf.cambioPeso)} kg</td></tr>
+                    ) : null}
+                  </tbody>
+                </table>
+                {d.medidasInf.cintura && d.pesosPeriodo.length > 1 ? (
+                  <>
+                    <DobleLinea a={{ nombre: 'Peso', color: '#0b3cb4', puntos: d.pesosPeriodo }} b={{ nombre: 'Cintura', color: '#0a0a0b', puntos: d.medidasInf.cintura.puntos }} />
+                    <p className="inf-nota">
+                      {[d.medidasInf.cambioPeso !== null ? `Peso ${signo(d.medidasInf.cambioPeso)} kg` : null, ...d.medidasInf.filas.map((m) => `${m.nombre.toLowerCase()} ${signo(m.puntos.at(-1)!.valor - m.puntos[0].valor)} ${m.unidad}`)].filter(Boolean).join(' · ')}.
+                      {d.medidasInf.pista ? ` ${d.medidasInf.pista}` : ''} Cada línea tiene su propia escala.
+                    </p>
+                  </>
+                ) : null}
               </>
             ) : null}
 
@@ -282,8 +367,8 @@ function Mini({ valores }: { valores: number[] }) {
   const [lx, ly] = pts.at(-1)!;
   return (
     <svg className="inf-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      <path d={dPath} fill="none" stroke="#3d6fd1" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      <circle cx={lx} cy={ly} r={2.6} fill="#3d6fd1" />
+      <path d={dPath} fill="none" stroke="#0b3cb4" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      <circle cx={lx} cy={ly} r={2.6} fill="#0b3cb4" />
     </svg>
   );
 }
@@ -305,6 +390,29 @@ function Linea({ valores, color, desde }: { valores: (number | null)[]; color: s
   );
 }
 
+/** Dos series en la misma gráfica, cada una con su escala (p. ej. peso y cintura). */
+function DobleLinea({ a, b }: { a: { nombre: string; color: string; puntos: { fecha: string; valor: number }[] }; b: { nombre: string; color: string; puntos: { fecha: string; valor: number }[] } }) {
+  const W = 520, H = 170, L = 8, R = 8, T = 14, B = 26;
+  const todas = [...a.puntos, ...b.puntos].map((p) => new Date(p.fecha).getTime());
+  const t0 = Math.min(...todas), t1 = Math.max(...todas) || t0 + 1;
+  const x = (f: string) => L + ((new Date(f).getTime() - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+  const trazo = (s: typeof a) => {
+    const v = s.puntos.map((p) => p.valor); let mn = Math.min(...v), mx = Math.max(...v);
+    if (mx - mn < 0.5) { mn -= 0.25; mx += 0.25; }
+    const y = (n: number) => T + (1 - (n - mn) / (mx - mn)) * (H - T - B);
+    return s.puntos.map((p, i) => `${i ? 'L' : 'M'}${x(p.fecha).toFixed(1)},${y(p.valor).toFixed(1)}`).join(' ');
+  };
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', marginTop: 10 }} aria-label={`${a.nombre} y ${b.nombre}`}>
+      <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="#d9dce1" />
+      <path d={trazo(a)} fill="none" stroke={a.color} strokeWidth={2.5} />
+      <path d={trazo(b)} fill="none" stroke={b.color} strokeWidth={2} strokeDasharray="5 4" />
+      <text x={L} y={H - 6} fontFamily="JetBrains Mono" fontSize={11} fill={a.color}>— {a.nombre.toUpperCase()}</text>
+      <text x={W - R} y={H - 6} textAnchor="end" fontFamily="JetBrains Mono" fontSize={11} fill={b.color}>- - {b.nombre.toUpperCase()}</text>
+    </svg>
+  );
+}
+
 function GraficaPeso({ puntos }: { puntos: { fecha: string; valor: number }[] }) {
   const W = 520, H = 170, L = 44, R = 10, T = 10, B = 26;
   const vals = puntos.map((p) => p.valor);
@@ -322,8 +430,8 @@ function GraficaPeso({ puntos }: { puntos: { fecha: string; valor: number }[] })
         <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#d9dce1" /><text x={0} y={y(v) + 4} fontFamily="JetBrains Mono" fontSize={11} fill="#8d929b">{uno.format(v)}</text></g>
       ))}
       <path d={`${dPath} L${x(puntos.at(-1)!.fecha).toFixed(1)},${H - B} L${x(puntos[0].fecha).toFixed(1)},${H - B} Z`} fill="#c9d7f4" opacity={0.55} />
-      <path d={dPath} fill="none" stroke="#3d6fd1" strokeWidth={2.5} />
-      {puntos.length <= 40 ? puntos.map((p, i) => <circle key={i} cx={x(p.fecha)} cy={y(p.valor)} r={3} fill="#fff" stroke="#3d6fd1" strokeWidth={2} />) : null}
+      <path d={dPath} fill="none" stroke="#0b3cb4" strokeWidth={2.5} />
+      {puntos.length <= 40 ? puntos.map((p, i) => <circle key={i} cx={x(p.fecha)} cy={y(p.valor)} r={3} fill="#fff" stroke="#0b3cb4" strokeWidth={2} />) : null}
       <text x={L} y={H - 6} fontFamily="JetBrains Mono" fontSize={11} fill="#8d929b">{f(puntos[0].fecha, fechaCorta)}</text>
       <text x={W - R} y={H - 6} textAnchor="end" fontFamily="JetBrains Mono" fontSize={11} fill="#8d929b">{f(puntos.at(-1)!.fecha, fechaCorta)}</text>
     </svg>
@@ -336,12 +444,12 @@ const CSS = `
 .informe { background: #fff; color: #0a0a0b; max-width: 820px; margin: 0 auto; font: 15px/1.4 var(--font-display); -webkit-user-select: text; user-select: text; }
 .inf-mono { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .inf-fila { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-.inf-portada { background: linear-gradient(180deg, #b9c3d3 0%, #3d6fd1 60%, #2f4a80 100%); padding: 26px 22px 22px; color: #0a0a0b; }
+.inf-portada { background: linear-gradient(180deg, #e9eefd 0%, #5183f6 35%, #0b3cb4 70%, #00134b 100%); padding: 26px 22px 22px; color: #0a0a0b; }
 .inf-portada h1 { font-family: var(--font-condensed); font-weight: 800; font-stretch: 75%; text-transform: uppercase; font-size: 52px; line-height: .92; margin: 16px 0 8px; color: #eef0f3; }
 .inf-wrapped { background: #0a0a0b; color: #eef0f3; padding: 24px 22px 26px; display: flex; flex-direction: column; gap: 20px; }
 .inf-wrapped .inf-mono { color: #8d929b; }
 .inf-grande { font-family: var(--font-condensed); font-weight: 800; font-stretch: 75%; font-size: 64px; line-height: .9; color: #eef0f3; }
-.inf-grande small { font-size: 30px; color: #7fa3ec; margin-left: 6px; }
+.inf-grande small { font-size: 30px; color: #5183f6; margin-left: 6px; }
 .inf-equiv { font-size: 13px; color: #8d929b; margin-top: 4px; }
 .inf-cuerpo { padding: 0 22px 28px; }
 .informe h2 { font-family: var(--font-condensed); font-weight: 800; font-stretch: 75%; text-transform: uppercase; font-size: 30px; margin: 28px 0 4px; color: #0a0a0b; letter-spacing: .01em; }
@@ -356,7 +464,7 @@ const CSS = `
 .inf-cal__mes, .inf-cal__dia { font: 400 9.5px var(--font-mono); color: #8d929b; white-space: nowrap; overflow: visible; }
 .inf-cal__dia { display: flex; align-items: center; }
 .inf-cal__d { aspect-ratio: 1; background: #eef0f3; }
-.inf-cal__d.hecho { background: #3d6fd1; } .inf-cal__d.parcial { background: #c9d7f4; } .inf-cal__d.fuera { background: transparent; }
+.inf-cal__d.hecho { background: #0b3cb4; } .inf-cal__d.parcial { background: #c9d7f4; } .inf-cal__d.fuera { background: transparent; }
 .inf-leyenda { display: flex; gap: 14px; margin-top: 8px; color: #5c6068; flex-wrap: wrap; }
 .inf-leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
 .inf-tabla { width: 100%; border-collapse: collapse; margin-top: 8px; }
@@ -364,7 +472,7 @@ const CSS = `
 .inf-tabla td { padding: 8px 3px; border-bottom: 1px solid #d9dce1; vertical-align: middle; font-size: 14px; }
 .inf-tabla .d { text-align: right; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
 .inf-barra { position: relative; height: 8px; background: #eef0f3; min-width: 50px; }
-.inf-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: #3d6fd1; }
+.inf-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: #0b3cb4; }
 .inf-barra s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #0a0a0b; }
 .inf-spark { width: 70px; height: 26px; display: block; }
 .inf-nota { color: #5c6068; font-size: 12.5px; margin: 6px 0 0; }
