@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { Cabecera, Dato, Titulo } from '../../ui/index.ts';
-import { cargaDeSerie, formatear, formatearDuracion, resumirEntreno } from '../../dominio/index.ts';
+import { cargaDeSerie, formatear, formatearDuracion, resumirEntreno, textoHorario } from '../../dominio/index.ts';
 import { useBiblioteca, useEntrenos, useEntrenosFilas } from '../../datos/index.ts';
 
 const largo = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
@@ -23,7 +23,7 @@ export function DiaPage() {
   return (
     <div className="pantalla">
       <Cabecera izquierda="CALENDARIO" volverA="/calendario" derecha={largo.format(new Date(fila.fecha + 'T12:00')).toUpperCase()}>
-        <span className="c-label">{fila.tipo === 'parcial' ? 'MARCADO A MANO' : 'ENTRENAMIENTO'}</span>
+        <span className="c-label">{fila.tipo === 'parcial' ? 'MARCADO A MANO' : textoHorario(fila.inicio, fila.fin) ?? 'ENTRENAMIENTO'}</span>
         <Titulo>{fila.nombre}</Titulo>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
           <Dato valor={resumen.duracion !== null ? formatearDuracion(resumen.duracion) : '—'} etiqueta="DURACIÓN" tono="cabecera" />
@@ -33,10 +33,12 @@ export function DiaPage() {
       </Cabecera>
 
       <div className="pantalla__contenido">
-        {fila.calidad !== null || fila.dificultad !== null ? (
-          <div style={{ display: 'flex', gap: 24 }}>
+        {[fila.calidad, fila.dificultad, fila.sueno, fila.alimentacion].some((v) => v != null) ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 16px' }}>
             <span className="c-label">CALIDAD {fila.calidad ?? '—'}</span>
             <span className="c-label">DIFICULTAD {fila.dificultad ?? '—'}</span>
+            <span className="c-label">SUEÑO {fila.sueno ?? '—'}</span>
+            <span className="c-label">ALIMENTACIÓN {fila.alimentacion ?? '—'}</span>
           </div>
         ) : null}
 

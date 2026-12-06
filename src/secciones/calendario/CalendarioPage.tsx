@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Boton, Cabecera, Dato, useRecordado } from '../../ui/index.ts';
-import { formatearDuracion, hoyLocal, resumirEntreno } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas, useRutinas, type EntrenoFila } from '../../datos/index.ts';
-import { marcarParcial, quitarParcial } from './acciones.ts';
+import { Boton, Cabecera, Dato, useRecordado, vibrar } from '../../ui/index.ts';
+import { formatearDuracion, hoyLocal, resumirEntreno, textoHorario } from '../../dominio/index.ts';
+import { PREDEFINIDAS, useBiblioteca, useEntrenos, useEntrenosFilas, usePerfil, usePlanes, useRutinas, type EntrenoFila, type Plan } from '../../datos/index.ts';
+import { marcarParcial, planificar, quitarParcial } from './acciones.ts';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const largo = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -21,6 +21,10 @@ export function CalendarioPage() {
   const rutinas = useRutinas();
   const entrenos = useEntrenos();
   const biblioteca = useBiblioteca();
+  const planes = usePlanes();
+  const perfil = usePerfil();
+  const predefinidas = perfil.mostrar_predefinidas === false ? [] : PREDEFINIDAS;
+  const nombrePlan = (p: Plan) => (p.rutina_id ? rutinas.find((r) => r.id === p.rutina_id)?.nombre : PREDEFINIDAS.find((x) => x.id === p.predefinida)?.nombre) ?? 'Entrenamiento';
 
   /** Por día, el entreno (si hay varios, el completo manda). */
   const porDia = useMemo(() => {
@@ -72,15 +76,16 @@ export function CalendarioPage() {
             const f = porDia.get(k);
             const clases = ['c-day', f?.tipo === 'completo' ? 'c-day--done' : f ? 'c-day--partial' : '', k === hoy ? 'c-day--today' : '', k === elegido ? 'c-day--sel' : ''].join(' ');
             return (
-              <button key={k} type="button" className={clases} onClick={() => setElegido(k)} aria-pressed={k === elegido} aria-label={`${i + 1}${f ? `, ${f.nombre}` : ''}`}>
+              <button key={k} type="button" className={clases} onClick={() => setElegido(k)} aria-pressed={k === elegido} aria-label={`${i + 1}${f ? `, ${f.nombre}` : planes.get(k) && k >= hoy ? `, planificado ${nombrePlan(planes.get(k)!)}` : ''}`}>
                 <span>{i + 1}</span>
+                {!f && k >= hoy && planes.get(k) ? <i className="c-day__plan" aria-hidden="true" /> : null}
               </button>
             );
           })}
         </div>
 
         <section style={{ borderTop: '1px solid var(--hairline)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span className="c-label">{largo.format(new Date(elegido + 'T12:00')).toUpperCase()}{sel?.tipo === 'parcial' ? ' · MARCADO A MANO' : ''}</span>
+          <span className="c-label">{largo.format(new Date(elegido + 'T12:00')).toUpperCase()}{sel?.tipo === 'parcial' ? ' · MARCADO A MANO' : sel && textoHorario(sel.inicio, sel.fin) ? ` · ${textoHorario(sel.inicio, sel.fin)}` : ''}</span>
           {sel && sel.tipo === 'completo' ? (
             <>
               <h2 className="subtitulo">{sel.nombre}</h2>
@@ -97,17 +102,47 @@ export function CalendarioPage() {
               <span className="c-empty__text">Marcado a mano: cuenta para la constancia y la racha, no en series, volumen ni 1RM.</span>
               <Boton variante="contorno" onClick={() => void quitarParcial(sel.id)}>QUITAR MARCA</Boton>
             </>
-          ) : elegido > hoy ? (
-            <span className="c-empty__text">Día por llegar.</span>
+          ) : elegido >= hoy ? (
+            <>
+              {planes.get(elegido) ? (
+                <>
+                  <h2 className="subtitulo">{nombrePlan(planes.get(elegido)!)}</h2>
+                  <span className="c-empty__text">{elegido === hoy ? 'Planificado para hoy: ya sale elegido al empezar.' : 'Planificado: ese día saldrá elegido al empezar.'}</span>
+                </>
+              ) : <h2 className="subtitulo">{elegido === hoy ? 'Sin entrenamiento apuntado' : 'Día por llegar'}</h2>}
+              <span className="c-label">{planes.get(elegido) ? 'CAMBIAR PLAN' : 'PLANIFICAR'}</span>
+              <div>
+                {rutinas.map((r) => {
+                  const marcado = planes.get(elegido)?.rutina_id === r.id;
+                  return <button key={r.id} type="button" className="c-action" onClick={() => { vibrar(); void planificar(elegido, { rutina_id: r.id }); }}>{r.nombre}<span className="c-label" style={marcado ? { color: 'var(--accent-light)' } : undefined}>{marcado ? 'PLANIFICADO ✓' : 'ELEGIR'}</span></button>;
+                })}
+                {predefinidas.map((p) => {
+                  const marcado = planes.get(elegido)?.predefinida === p.id;
+                  return <button key={p.id} type="button" className="c-action" style={{ color: 'var(--text)' }} onClick={() => { vibrar(); void planificar(elegido, { predefinida: p.id }); }}>{p.nombre}<span className="c-label" style={marcado ? { color: 'var(--accent-light)' } : undefined}>{marcado ? 'PLANIFICADO ✓' : 'PREDEFINIDA'}</span></button>;
+                })}
+              </div>
+              {planes.get(elegido) ? <Boton variante="contorno" onClick={() => void planificar(elegido, null)}>QUITAR PLAN</Boton> : null}
+              {elegido === hoy ? (
+                <>
+                  <span className="c-label" style={{ marginTop: 8 }}>O MARCAR COMO ENTRENAMIENTO DE:</span>
+                  <div>
+                    {rutinas.map((r) => (
+                      <button key={r.id} type="button" className="c-action" onClick={() => void marcarParcial(elegido, r)}>{r.nombre}<span className="c-label">MARCAR</span></button>
+                    ))}
+                    <button type="button" className="c-action" onClick={() => void marcarParcial(elegido, null)}>Entrenamiento libre<span className="c-label">MARCAR</span></button>
+                  </div>
+                </>
+              ) : null}
+            </>
           ) : (
             <>
               <h2 className="subtitulo">Sin entrenamiento apuntado</h2>
               <span className="c-label">MARCAR COMO ENTRENAMIENTO DE:</span>
               <div>
                 {rutinas.map((r) => (
-                  <button key={r.id} type="button" className="c-action" onClick={() => void marcarParcial(elegido, r)}>{r.nombre}<span className="c-label">MARCAR →</span></button>
+                  <button key={r.id} type="button" className="c-action" onClick={() => void marcarParcial(elegido, r)}>{r.nombre}<span className="c-label">MARCAR</span></button>
                 ))}
-                <button type="button" className="c-action" onClick={() => void marcarParcial(elegido, null)}>Entrenamiento libre<span className="c-label">MARCAR →</span></button>
+                <button type="button" className="c-action" onClick={() => void marcarParcial(elegido, null)}>Entrenamiento libre<span className="c-label">MARCAR</span></button>
               </div>
             </>
           )}
@@ -120,8 +155,8 @@ export function CalendarioPage() {
           </button>
           {anualAbierto ? <AñoPorMeses año={año} porDia={porDia} /> : <TiraAnual año={año} porDia={porDia} hoy={hoy} />}
           <div style={{ display: 'flex', gap: 16 }}>
-            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent)', marginRight: 6 }} />ENTRENAMIENTO</span>
-            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent-deep)', marginRight: 6 }} />MARCADO</span>
+            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent-light)', marginRight: 6 }} />ENTRENAMIENTO</span>
+            <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--accent)', marginRight: 6 }} />MARCADO</span>
             <span className="c-label"><i style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--idle)', marginRight: 6 }} />DESCANSO</span>
           </div>
         </section>
@@ -166,7 +201,7 @@ function AñoPorMeses({ año, porDia }: { año: number; porDia: PorDia }) {
               {Array.from({ length: hueco }, (_, i) => <i key={`h${i}`} />)}
               {ks.map((k) => {
                 const f = porDia.get(k);
-                return <i key={k} style={{ aspectRatio: '1', background: !f ? 'var(--idle)' : f.tipo === 'completo' ? 'var(--accent)' : 'var(--accent-deep)' }} />;
+                return <i key={k} style={{ aspectRatio: '1', background: !f ? 'var(--idle)' : f.tipo === 'completo' ? 'var(--accent-light)' : 'var(--accent)' }} />;
               })}
             </div>
           </div>
