@@ -9,7 +9,7 @@ import { useBiblioteca, useEntrenos, useEntrenosFilas, useMedidas, useMusculos, 
 
 type Periodo = '1m' | '3m' | '6m' | '1a';
 const SEMANAS: Record<Periodo, number> = { '1m': 5, '3m': 13, '6m': 26, '1a': 52 };
-const TITULO: Record<Periodo, string> = { '1m': 'Último mes', '3m': 'Últimos 3 meses', '6m': 'Últimos 6 meses', '1a': 'Último año' };
+const TITULO: Record<Periodo, string> = { '1m': 'Último mes', '3m': 'Últimos 3\u00a0meses', '6m': 'Últimos 6\u00a0meses', '1a': 'Último año' };
 const EN_NUMEROS: Record<Periodo, string> = { '1m': 'TU ÚLTIMO MES EN NÚMEROS', '3m': 'TUS 3 MESES EN NÚMEROS', '6m': 'TUS 6 MESES EN NÚMEROS', '1a': 'TU AÑO EN NÚMEROS' };
 const ANTERIOR: Record<Periodo, string> = { '1m': 'FRENTE AL MES ANTERIOR', '3m': 'FRENTE A LOS 3 MESES ANTERIORES', '6m': 'FRENTE A LOS 6 MESES ANTERIORES', '1a': 'FRENTE AL AÑO ANTERIOR' };
 const COCHE_KG = 1500;
@@ -153,9 +153,9 @@ export function InformePage() {
 
           <section className="inf-wrapped">
             <span className="inf-mono">{EN_NUMEROS[periodo]}</span>
-            <div><div className="inf-grande">{entero.format(d.actual.tonelaje)}<small>KG</small></div><span className="inf-mono">LEVANTADOS EN TOTAL</span>
+            <div><div className="inf-grande" style={tamGrande(entero.format(d.actual.tonelaje))}>{entero.format(d.actual.tonelaje)}<small>KG</small></div><span className="inf-mono">LEVANTADOS EN TOTAL</span>
               {d.actual.tonelaje >= COCHE_KG ? <div className="inf-equiv">Como levantar {entero.format(Math.round(d.actual.tonelaje / COCHE_KG))} {Math.round(d.actual.tonelaje / COCHE_KG) === 1 ? 'coche mediano' : 'coches medianos'}.</div> : null}</div>
-            <div><div className="inf-grande">{entero.format(d.actual.series)}<small>SERIES</small></div><span className="inf-mono">REALIZADAS · {entero.format(d.actual.reps)} REPETICIONES</span></div>
+            <div><div className="inf-grande" style={tamGrande(entero.format(d.actual.series))}>{entero.format(d.actual.series)}<small>SERIES</small></div><span className="inf-mono">REALIZADAS · {entero.format(d.actual.reps)} REPETICIONES</span></div>
             <div><div className="inf-grande">{entero.format(Math.round(d.actual.segundos / 3600))}<small>HORAS</small></div><span className="inf-mono">ENTRENANDO · EN {d.actual.entrenos} ENTRENOS</span></div>
           </section>
 
@@ -471,6 +471,7 @@ const CSS = `
 .inf-tabla th { text-align: left; font: 400 10px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: #8d929b; padding: 6px 3px; border-bottom: 1px solid #0a0a0b; }
 .inf-tabla td { padding: 8px 3px; border-bottom: 1px solid #d9dce1; vertical-align: middle; font-size: 14px; }
 .inf-tabla .d { text-align: right; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+@media (max-width: 340px) { .inf-tabla td { font-size: 13px; padding: 8px 2px; } .inf-tabla .d { font-size: 11px; } .inf-tabla th { padding: 6px 2px; } }
 .inf-barra { position: relative; height: 8px; background: #eef0f3; min-width: 50px; }
 .inf-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: #0b3cb4; }
 .inf-barra s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #0a0a0b; }
@@ -501,3 +502,9 @@ const CSS = `
   .inf-tabla tr, .inf-dato, .inf-cal, .inf-sens > div { break-inside: avoid; }
 }
 `;
+
+/** Cifras enormes (tonelaje de meses): bajan de tamaño para caber en una línea en el móvil más estrecho. */
+function tamGrande(texto: string): { fontSize: number } | undefined {
+  if (texto.length < 8) return undefined;
+  return { fontSize: Math.max(36, Math.min(64, Math.floor(270 / (0.41 * texto.length + 1.3)))) };
+}
