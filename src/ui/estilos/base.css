@@ -1,6 +1,8 @@
 /* Carga · base de la app: fondo, márgenes seguros del iPhone y piezas de pantalla. */
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html, body, #raiz { margin: 0; min-height: 100%; background: var(--ground); }
+/* Es una app: sin zoom con dos dedos ni con doble toque (el desplazamiento normal sigue funcionando) */
+html { touch-action: pan-x pan-y; overflow-x: hidden; }
 body {
   color: var(--text);
   font: 16px/1.4 var(--font-display);
