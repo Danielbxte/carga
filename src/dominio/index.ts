@@ -13,3 +13,4 @@ export * from './busqueda.ts';
 export * from './racha.ts';
 export * from './progreso.ts';
 export * from './medidas.ts';
+export * from './limites.ts';
