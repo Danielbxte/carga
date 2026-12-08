@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Boton, Cabecera, Dato, useRecordado, vibrar } from '../../ui/index.ts';
+import { Boton, Cabecera, Dato, TextoAjustado, useRecordado, vibrar } from '../../ui/index.ts';
 import { formatearDuracion, hoyLocal, resumirEntreno, textoHorario } from '../../dominio/index.ts';
 import { PREDEFINIDAS, useBiblioteca, useEntrenos, useEntrenosFilas, usePerfil, usePlanes, useRutinas, type EntrenoFila, type Plan } from '../../datos/index.ts';
 import { marcarParcial, planificar, quitarParcial } from './acciones.ts';
@@ -60,7 +60,7 @@ export function CalendarioPage() {
     <>
       <Cabecera izquierda="//// CALENDARIO" derecha={`${completosMes} ENTRENAMIENTOS`}>
         <div className="cabecera__fila">
-          <h1 className="titulo" style={{ fontSize: 52 }}>{MESES[mes]}</h1>
+          <h1 className="titulo" style={{ flex: 1, minWidth: 0 }}><TextoAjustado maximo={52} minimo={28}>{MESES[mes]}</TextoAjustado></h1>
           <div style={{ display: 'flex', gap: 4 }}>
             <Boton variante="contorno" aria-label="Mes anterior" style={{ width: 44, padding: 0, borderColor: 'var(--ground)', color: 'var(--ground)' }} onClick={() => cambiarMes(-1)}>←</Boton>
             <Boton variante="contorno" aria-label="Mes siguiente" style={{ width: 44, padding: 0, borderColor: 'var(--ground)', color: 'var(--ground)' }} onClick={() => cambiarMes(1)}>→</Boton>
