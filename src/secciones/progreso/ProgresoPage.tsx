@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo, useRecordado, Info, AvisoOrientativo } from '../../ui/index.ts';
-import { bloquesDe7Dias, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
+import { bloquesDe7Dias, pesoCorporalValido, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
 import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
 import { borrarPeso, guardarPeso } from './acciones.ts';
 import { Medidas } from './Medidas.tsx';
@@ -122,7 +122,7 @@ function Ejercicios() {
           style={{ textAlign: 'left', padding: '0 12px', fontWeight: 400, fontSize: 16 }} />
       ) : null}
       <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span className="c-label">1RM ESTIMADO</span>
+        <span className="c-label" style={{ whiteSpace: 'nowrap' }}>1RM ESTIMADO</span>
         <Info titulo="1RM estimado">
           <AvisoOrientativo />
           <p style={{ margin: 0 }}>Es el peso que en teoría podrías levantar una sola vez. Se calcula con tu mejor serie de cada sesión: <b>kg × (1 + (reps + RIR) / 30)</b>. Por eso las series sin RIR apuntado no cuentan.</p>
@@ -191,8 +191,8 @@ function Peso() {
   const ultimo = pesos.at(-1);
 
   const guardarTexto = async () => {
+    if (!pesoCorporalValido(texto)) return;
     const n = parseFloat(texto.replace(',', '.'));
-    if (!Number.isFinite(n) || n < 20 || n > 400) return;
     await guardarPeso(Math.round(n * 10) / 10);
     setTexto('');
   };

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Boton, Dialogo, Interruptor, Segmentado, useRecordado, useSalida, vibrar } from '../../ui/index.ts';
 import {
   CONFIG_MEDIDAS_INICIAL, CONSEJOS_MEDIR, MEDIDAS_BASE, camposDe, diasEntre, formatear, hoyLocal, idPropia, nombreDeTipo, sumarDias,
-  type CampoMedida, type ConfigMedidas, type DefMedida,
+  valorMedidaValido, type CampoMedida, type ConfigMedidas, type DefMedida,
 } from '../../dominio/index.ts';
 import { cambiarPerfil, useMedidas, usePerfil, usePesos } from '../../datos/index.ts';
 import { guardarMedicion } from './acciones.ts';
@@ -119,6 +119,7 @@ function NuevaMedicion({ abierta, campos, medidas, alCerrar, alGuia }: {
   if (!montada) return null;
 
   const rellenos = campos.filter((c) => Number.isFinite(parseFloat((valores[c.tipo] ?? '').replace(',', '.'))));
+  const fueraDeRango = rellenos.filter((c) => !valorMedidaValido(c.unidad, valores[c.tipo]));
   const vacias = campos.filter((c) => !rellenos.includes(c));
   const cerrar = () => { setValores({}); setAviso(null); alCerrar(); };
   const guardarYa = async () => {
@@ -128,6 +129,7 @@ function NuevaMedicion({ abierta, campos, medidas, alCerrar, alGuia }: {
   };
   const intentar = () => {
     if (rellenos.length === 0) { setAviso('ninguna'); return; }
+    if (fueraDeRango.length) { vibrar(); return; }
     if (vacias.length) { setAviso('vacias'); return; }
     void guardarYa();
   };
@@ -151,7 +153,7 @@ function NuevaMedicion({ abierta, campos, medidas, alCerrar, alGuia }: {
                   <button type="button" aria-label={`Cómo medir ${c.nombre.toLowerCase()}`} onClick={(e) => { e.preventDefault(); alGuia(c.def!.id); }}
                     style={{ width: 26, height: 26, borderRadius: '50%', border: '1px solid var(--line-strong)', background: 'none', color: 'var(--muted)', font: '500 12px var(--font-mono)', cursor: 'pointer', padding: 0 }}>?</button>
                 ) : <span />}
-                <input ref={(el) => { refs.current[i] = el; }} className="c-field" inputMode="decimal" enterKeyHint={i === campos.length - 1 ? 'done' : 'next'}
+                <input ref={(el) => { refs.current[i] = el; }} className={`c-field${fueraDeRango.includes(c) ? ' c-field--mal' : ''}`} inputMode="decimal" enterKeyHint={i === campos.length - 1 ? 'done' : 'next'}
                   placeholder={previa ? formatear(Number(previa.valor)) : '—'} value={valores[c.tipo] ?? ''}
                   onChange={(e) => setValores({ ...valores, [c.tipo]: e.target.value })}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const sig = refs.current[i + 1]; if (sig) sig.focus(); else (e.target as HTMLInputElement).blur(); } }} />
