@@ -1,4 +1,4 @@
-import type { Diferencia } from '../dominio/index.ts';
+import { avisoLimite, type Diferencia } from '../dominio/index.ts';
 
 /** SetRow: una serie con peso, reps, RIR, diferencias y menú. */
 export interface ValoresSerie {
@@ -14,6 +14,8 @@ interface Props {
   /** Pistas en gris: la sesión anterior o la sugerencia. */
   pistas: Partial<ValoresSerie>;
   diferencias: { kg?: Diferencia; reps?: Diferencia; rir?: Diferencia };
+  /** Campos fuera de los topes: se marcan y se explica el límite debajo. */
+  malos?: Partial<Record<keyof ValoresSerie, boolean>>;
   hecha: boolean;
   alCambiar: (campo: keyof ValoresSerie, valor: string) => void;
   alMenu: () => void;
@@ -21,20 +23,24 @@ interface Props {
 
 const claseDif = (d?: Diferencia) => `c-delta${d?.signo === 'sube' || d?.signo === 'nueva' ? ' c-up' : d?.signo === 'baja' ? ' c-down' : ''}`;
 
-export function FilaSerie({ etiqueta, numero, valores, pistas, diferencias, hecha, alCambiar, alMenu }: Props) {
+export function FilaSerie({ etiqueta, numero, valores, pistas, diferencias, malos = {}, hecha, alCambiar, alMenu }: Props) {
   const esDrop = etiqueta === 'DROP';
   const campo = (c: keyof ValoresSerie, modo: 'decimal' | 'numeric') => (
     <div className="c-cell">
       <input
-        className={`c-field${valores[c] !== '' ? ' c-field--filled' : ''}`}
+        className={`c-field${valores[c] !== '' ? ' c-field--filled' : ''}${malos[c] ? ' c-field--mal' : ''}`}
+        aria-invalid={malos[c] || undefined}
         inputMode={modo}
         enterKeyHint="next"
         aria-label={`${c === 'kg' ? 'Peso' : c === 'reps' ? 'Repeticiones' : 'RIR'} ${etiqueta.toLowerCase()} ${numero}`}
         value={valores[c]}
+        style={valores[c].length >= 7 ? { fontSize: 15 } : valores[c].length >= 5 ? { fontSize: 17 } : undefined}
         placeholder={pistas[c] ?? ''}
         onChange={(e) => alCambiar(c, e.target.value.replace('.', ','))}
       />
-      <span className={claseDif(diferencias[c])}>{diferencias[c]?.texto ?? ''}</span>
+      {malos[c]
+        ? <span className="c-delta c-mal">{avisoLimite(c)}</span>
+        : <span className={claseDif(diferencias[c])}>{diferencias[c]?.texto ?? ''}</span>}
     </div>
   );
   return (

@@ -14,7 +14,7 @@ export function BarraSuperior({ rutina, cronometro, pendiente, alSalir, alMenu, 
     <div className="c-topbar" style={alFinalizar ? { gridTemplateColumns: '48px minmax(0,1fr) auto auto 44px' } : undefined}>
       <button type="button" aria-label="Salir del entrenamiento" onClick={alSalir} style={{ background: 'none', border: 0, borderRight: '1px solid var(--hairline)', color: 'var(--ink)', fontSize: 20 }}>←</button>
       <span className="c-label" style={{ color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 8px' }}>{rutina}</span>
-      <span className="c-topbar__clock" role="timer" aria-label="Duración del entrenamiento">
+      <span className="c-topbar__clock" role="timer" aria-label="Duración del entrenamiento" style={cronometro.length > 5 ? { fontSize: 18, padding: '0 10px' } : undefined}>
         {pendiente ? <i title="Sin conexión: se subirá luego" style={{ width: 6, height: 6, background: 'var(--muted)', marginRight: 8 }} /> : null}
         {cronometro}
       </span>
