@@ -93,7 +93,7 @@ export function InicioPage() {
           style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit' }}>
           <span className="cabecera__fila">
             <span className="c-label">
-              {semanas ? `RACHA · ${semanas} ${semanas === 1 ? 'SEMANA' : 'SEMANAS'}` : 'EMPIEZA TU RACHA ESTA SEMANA'}
+              {semanas ? `RACHA · ${semanas}\u00a0${semanas === 1 ? 'SEMANA' : 'SEMANAS'}` : 'EMPIEZA TU RACHA ESTA SEMANA'}
             </span>
             <span className="c-label">{hechosSemana} / {objetivoSemanal} ENTRENAMIENTOS{hechosSemana >= objetivoSemanal ? ' ✓' : ''}</span>
           </span>
