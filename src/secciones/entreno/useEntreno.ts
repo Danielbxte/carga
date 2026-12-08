@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
+import { valorSerieValido,
   diferencia, estaEstancado, sesionesDeEjercicio, ultimaVez,
   type Diferencia, type SugerenciaEjercicio, type UltimaVez,
 } from '../../dominio/index.ts';
@@ -10,6 +10,10 @@ import { vibrar, type ValoresSerie } from '../../ui/index.ts';
 
 const idx = (b: Borrador) => Math.min(b.activo, Math.max(0, b.ejercicios.length - 1));
 const formato = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+/** Qué campos de la serie se salen de los topes. */
+const malosDe = (s: ValoresSerie & { drop?: boolean }): Partial<Record<keyof ValoresSerie, boolean>> => ({
+  kg: !valorSerieValido('kg', s.kg), reps: !valorSerieValido('reps', s.reps), rir: !s.drop && !valorSerieValido('rir', s.rir),
+});
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : null; };
 
 export interface FilaVista {
@@ -19,6 +23,8 @@ export interface FilaVista {
   valores: ValoresSerie;
   pistas: Partial<ValoresSerie>;
   diferencias: { kg?: Diferencia; reps?: Diferencia; rir?: Diferencia };
+  /** Campos con un valor fuera de los topes (no deja dar la serie por hecha). */
+  malos: Partial<Record<keyof ValoresSerie, boolean>>;
   hecha: boolean;
 }
 
@@ -94,7 +100,7 @@ export function useEntreno() {
       let n = 0;
       const filas = e.series.map((s, indice): FilaVista => {
         if (s.drop) {
-          return { indice, etiqueta: 'DROP', numero: '↓', valores: { kg: s.kg, reps: s.reps, rir: '' }, pistas: { kg: 'kg', reps: 'reps' }, diferencias: {}, hecha: s.hecha };
+          return { indice, etiqueta: 'DROP', numero: '↓', valores: { kg: s.kg, reps: s.reps, rir: '' }, pistas: { kg: 'kg', reps: 'reps' }, diferencias: {}, malos: malosDe(s), hecha: s.hecha };
         }
         const j = n++;
         const previa = previasNormales[j];
@@ -105,7 +111,7 @@ export function useEntreno() {
         const kg = num(s.kg), reps = num(s.reps), rir = num(s.rir);
         return {
           indice, etiqueta: 'SERIE', numero: String(j + 1).padStart(2, '0'),
-          valores: { kg: s.kg, reps: s.reps, rir: s.rir }, pistas, hecha: s.hecha,
+          valores: { kg: s.kg, reps: s.reps, rir: s.rir }, pistas, hecha: s.hecha, malos: malosDe(s),
           diferencias: {
             kg: kg === null ? undefined : diferencia('kg', kg, previa?.kg),
             reps: reps === null ? undefined : diferencia('reps', reps, previa?.reps),
@@ -141,7 +147,7 @@ export function useEntreno() {
         const e = b.ejercicios[idx(b)];
         const s = e.series[serie];
         s[campo] = valor;
-        const llena = s.kg !== '' && s.reps !== '' && (s.drop || s.rir !== '');
+        const llena = s.kg !== '' && s.reps !== '' && (s.drop || s.rir !== '') && !Object.values(malosDe(s)).some(Boolean);
         const recienHecha = llena && !s.hecha && (campo === 'rir' || s.drop);
         s.hecha = llena;
         if (recienHecha) {

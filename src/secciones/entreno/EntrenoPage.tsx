@@ -76,7 +76,7 @@ export function EntrenoPage() {
             <span style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel)', fontSize: 24, fontWeight: 500, color: 'var(--ink)' }}>{String(e.activo + 1).padStart(2, '0')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <h2 className="subtitulo" style={{ fontSize: 30, lineHeight: 1 }}>{ficha.nombre}</h2>
-              <span className="c-label">{ficha.reps_min}–{ficha.reps_max} REPS · RIR {ficha.rir_objetivo ?? perfil.rir_objetivo}{actual.anterior ? ` · ÚLTIMA ${fecha.format(new Date(actual.anterior.fecha)).toUpperCase()}` : ' · PRIMERA VEZ'}</span>
+              <span className="c-label">{ficha.reps_min}–{ficha.reps_max} REPS · RIR {ficha.rir_objetivo ?? perfil.rir_objetivo}{actual.anterior ? ` · ÚLTIMA\u00a0${fecha.format(new Date(actual.anterior.fecha)).toUpperCase().replace(/ /g, '\u00a0')}` : ' · PRIMERA VEZ'}</span>
             </div>
             <Boton variante="contorno" aria-label="Opciones del ejercicio" style={{ padding: 0, fontSize: 20, borderColor: 'var(--hairline)' }} onClick={() => setMenu({ tipo: 'ejercicio' })}>⋮</Boton>
           </div>
@@ -87,7 +87,7 @@ export function EntrenoPage() {
             <span /><span className="c-label" style={{ textAlign: 'center' }}>PESO</span><span className="c-label" style={{ textAlign: 'center' }}>REP.</span><span className="c-label" style={{ textAlign: 'center' }}>RIR</span><span />
           </div>
           {actual.filas.map((f) => (
-            <FilaSerie key={f.indice} etiqueta={f.etiqueta} numero={f.numero} valores={f.valores} pistas={f.pistas} diferencias={f.diferencias} hecha={f.hecha}
+            <FilaSerie key={f.indice} etiqueta={f.etiqueta} numero={f.numero} valores={f.valores} pistas={f.pistas} diferencias={f.diferencias} malos={f.malos} hecha={f.hecha}
               alCambiar={(campo, valor) => e.escribir(f.indice, campo, valor)} alMenu={() => setMenu({ tipo: 'serie', indice: f.indice })} />
           ))}
 
