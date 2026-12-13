@@ -15,6 +15,9 @@ import { FichaPage } from '../secciones/mas/FichaPage.tsx';
 import { ObjetivosPage } from '../secciones/mas/ObjetivosPage.tsx';
 import { RutinasPage } from '../secciones/mas/RutinasPage.tsx';
 import { InformePage } from '../secciones/mas/InformePage.tsx';
+import { HojaNovedades, NovedadesPage } from '../secciones/novedades/Novedades.tsx';
+import { hayNovedadesSinVer } from '../secciones/novedades/versiones.ts';
+import { RutinaCompartidaPage } from '../secciones/compartir/RutinaCompartidaPage.tsx';
 
 /**
  * Rutas de la app. Se usa HashRouter (…/carga/#/progreso) porque GitHub Pages
@@ -23,6 +26,14 @@ import { InformePage } from '../secciones/mas/InformePage.tsx';
 export function App() {
   const sesion = useSesion();
   const [verAcceso, setVerAcceso] = useState(veAccesoDirecto);
+  const [novedades, setNovedades] = useState(hayNovedadesSinVer);
+  // Los enlaces de rutina compartida (#/r/CÓDIGO) se ven aparte, con o sin cuenta
+  const [compartida, setCompartida] = useState(() => location.hash.startsWith('#/r/'));
+  useEffect(() => {
+    const oir = () => setCompartida(location.hash.startsWith('#/r/'));
+    addEventListener('hashchange', oir);
+    return () => removeEventListener('hashchange', oir);
+  }, []);
 
   useEffect(() => {
     if (!supabaseConfigurado) void prepararSoloMovil();
@@ -50,7 +61,12 @@ export function App() {
 
   return (
     <HashRouter>
-      {supabaseConfigurado && !sesion ? (
+      {compartida ? (
+        // Rutina compartida: se ve con o sin cuenta (es lo que abre el enlace del amigo)
+        <Routes>
+          <Route path="/r/:codigo" element={<RutinaCompartidaPage />} />
+        </Routes>
+      ) : supabaseConfigurado && !sesion ? (
         <Routes>
           <Route path="*" element={verAcceso ? <AccesoPage /> : <Landing alEntrar={() => { try { sessionStorage.setItem('carga-acceso', '1'); } catch { /* sin almacenamiento */ } setVerAcceso(true); scrollTo(0, 0); }} />} />
         </Routes>
@@ -73,9 +89,12 @@ export function App() {
           <Route path="/mas/biblioteca" element={<Detalle><BibliotecaPage /></Detalle>} />
           <Route path="/mas/ejercicio/:id" element={<Detalle><FichaPage /></Detalle>} />
           <Route path="/mas/objetivos" element={<Detalle><ObjetivosPage /></Detalle>} />
+          <Route path="/mas/novedades" element={<Detalle><NovedadesPage /></Detalle>} />
+          <Route path="/mas/importar" element={<Detalle><RutinaCompartidaPage importar /></Detalle>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
+      {novedades && (sesion || !supabaseConfigurado) && !compartida ? <HojaNovedades alCerrar={() => setNovedades(false)} /> : null}
     </HashRouter>
   );
 }
