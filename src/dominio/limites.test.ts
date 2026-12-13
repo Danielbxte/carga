@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { leerNumero, pesoCorporalValido, valorMedidaValido, valorSerieValido } from './index.ts';
+import { leerNumero, pesoCorporalValido, sePuedeEscribir, valorMedidaValido, valorSerieValido, type CampoSerie } from './index.ts';
+type CampoEscritura = CampoSerie;
 
 // Cada caso: [qué se escribe, ¿se acepta?, por qué]
 type Caso = [string, boolean, string];
@@ -118,4 +119,30 @@ describe('grasa corporal en %: valores límite', () => {
     ['70', true, 'el máximo'],
     ['70,1', false, 'justo encima del máximo'],
   ], (t) => valorMedidaValido('%', t));
+});
+
+describe('al escribir: no deja meter más cifras de las permitidas', () => {
+  const casos: [CampoEscritura, string, boolean, string][] = [
+    ['kg', '1000', true, '4 cifras'],
+    ['kg', '10000', false, '5 cifras: la quinta no se escribe'],
+    ['kg', '102,5', true, 'decimal'],
+    ['kg', '102,55', true, 'dos decimales'],
+    ['kg', '102,555', false, 'tres decimales'],
+    ['kg', '-20', true, 'asistido'],
+    ['kg', '', true, 'borrar todo'],
+    ['kg', '8a', false, 'letra'],
+    ['kg', '1,2,3', false, 'dos comas'],
+    ['reps', '100', true, '3 cifras'],
+    ['reps', '1000', false, '4 cifras'],
+    ['reps', '8,', false, 'sin decimales'],
+    ['reps', '-1', false, 'sin negativos'],
+    ['rir', '10', true, '2 cifras'],
+    ['rir', '100', false, '3 cifras'],
+    ['rir', '1,', false, 'sin decimales'],
+  ];
+  for (const [campo, texto, esperado, motivo] of casos) {
+    it(`${campo} ${JSON.stringify(texto)} → ${esperado ? 'se escribe' : 'bloqueado'} (${motivo})`, () => {
+      expect(sePuedeEscribir(campo, texto)).toBe(esperado);
+    });
+  }
 });

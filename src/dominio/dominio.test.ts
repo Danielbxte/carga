@@ -154,7 +154,7 @@ describe('estancamiento', () => {
 
 describe('diferencias bajo cada campo', () => {
   it('textos', () => {
-    expect(diferencia('kg', 82.5, 80)).toEqual({ texto: '+2,5 KG', signo: 'sube' });
+    expect(diferencia('kg', 82.5, 80)).toEqual({ texto: '+2,5\u00a0KG', signo: 'sube' });
     expect(diferencia('reps', 10, 14)).toEqual({ texto: '−4', signo: 'baja' });
     expect(diferencia('rir', 0, 2)).toEqual({ texto: 'RIR −2', signo: 'baja' });
     expect(diferencia('reps', 8, 8)).toEqual({ texto: '=', signo: 'igual' });
@@ -215,4 +215,84 @@ it('sugerencias: bajar carga y subir solo cuando llegan todas', () => {
 it('estancamiento con mejora mínima', () => {
   expect(estaEstancado([100, 100.5, 100.4, 100.6], 3, 1)).toBe(true);
   expect(estaEstancado([100, 100.5, 100.4, 102], 3, 1)).toBe(false);
+});
+
+import { ejerciciosDelResumen, aKilos, aUnidad, pesoEn, pesoParaCasilla } from './index.ts';
+
+describe('resumen: flecha y récord por ejercicio', () => {
+  const sesion = (id: string, fecha: string, kg: number, reps: number): Entreno => ({
+    id, fecha, tipo: 'completo', inicio: null, fin: null,
+    ejercicios: [{ ejercicioId: 'pb', series: [{ kg, reps, rir: 1 }, { kg: kg - 10, reps, rir: 1 }] }],
+  });
+  const a = sesion('a', '2026-11-01', 80, 8);
+  const b = sesion('b', '2026-11-08', 90, 8);
+  it('primera vez: NUEVO y sin récord', () => {
+    expect(ejerciciosDelResumen(a, [], biblioteca)[0]).toMatchObject({ flecha: 'nuevo', record: false, series: 2 });
+  });
+  it('mejor que la última y que nunca: sube y récord', () => {
+    expect(ejerciciosDelResumen(b, [a], biblioteca)[0]).toMatchObject({ flecha: 'sube', record: true });
+  });
+  it('dentro del 1 % cuenta como igual', () => {
+    const c = sesion('c', '2026-11-15', 90.5, 8);
+    expect(ejerciciosDelResumen(c, [a, b], biblioteca)[0].flecha).toBe('igual');
+  });
+  it('baja frente a la última aunque supere sesiones más antiguas: sin récord', () => {
+    const c = sesion('c', '2026-11-15', 85, 8);
+    expect(ejerciciosDelResumen(c, [a, b], biblioteca)[0]).toMatchObject({ flecha: 'baja', record: false });
+  });
+  it('los dropsets no cuentan como serie', () => {
+    expect(ejerciciosDelResumen(entreno, [], biblioteca)[1].series).toBe(2);
+  });
+});
+
+describe('kilos y libras', () => {
+  it('se guarda en kilos y se enseña en libras', () => {
+    expect(aUnidad(100, 'lb')).toBeCloseTo(220.462, 3);
+    expect(aKilos(220.462, 'lb')).toBe(100);
+    expect(aKilos(82.5, 'kg')).toBe(82.5);
+    expect(pesoEn(100, 'lb')).toBe('220,5');
+    expect(pesoEn(82.5, 'kg')).toBe('82,5');
+    expect(pesoParaCasilla(100, 'lb')).toBe('220,5');
+  });
+  it('ida y vuelta sin perder más de 0,03 kg', () => {
+    for (const kg of [2.5, 20, 61.25, 142.5, 300]) expect(Math.abs(aKilos(Number(pesoParaCasilla(kg, 'lb').replace(',', '.')), 'lb') - kg)).toBeLessThan(0.03);
+  });
+});
+
+import { buscarTiposCardio, cardioSePuedeEscribir, distanciaDeTramo, tiposCardio, totalCardio, valorCardioValido } from './index.ts';
+
+describe('cardio', () => {
+  it('distancia automática con velocidad × tiempo', () => {
+    expect(distanciaDeTramo({ duracion: 15 * 60, velocidad: 6 })).toBe(1.5);
+    expect(distanciaDeTramo({ duracion: 600, distancia: 2.2, velocidad: 6 })).toBe(2.2);
+    expect(distanciaDeTramo({ duracion: 600, nivel: 8 })).toBeNull();
+    expect(totalCardio([{ duracion: 300, velocidad: 5 }, { duracion: 900, velocidad: 6 }, { duracion: 300, velocidad: 4.5 }])).toEqual({ minutos: 25, km: 2.3 });
+    expect(totalCardio([{ duracion: 1200, nivel: 10 }])).toEqual({ minutos: 20, km: null });
+  });
+  it('topes de cada dato (valores límite)', () => {
+    const casos: [Parameters<typeof valorCardioValido>[0], string, boolean][] = [
+      ['duracion', '1', true], ['duracion', '0', false], ['duracion', '300', true], ['duracion', '301', false], ['duracion', '2,5', false],
+      ['velocidad', '0', true], ['velocidad', '30', true], ['velocidad', '30,1', false], ['velocidad', '-1', false],
+      ['inclinacion', '-5', true], ['inclinacion', '-5,1', false], ['inclinacion', '25', true], ['inclinacion', '25,5', false],
+      ['nivel', '1', true], ['nivel', '0', false], ['nivel', '30', true], ['nivel', '31', false], ['nivel', '2,5', false],
+      ['ritmo', '250', true], ['ritmo', '251', false], ['distancia', '100', true], ['distancia', '100,01', false],
+      ['velocidad', '', true], ['velocidad', 'abc', false],
+    ];
+    for (const [campo, texto, ok] of casos) expect([campo, texto, valorCardioValido(campo, texto)]).toEqual([campo, texto, ok]);
+  });
+  it('al escribir no deja meter cifras de más', () => {
+    expect(cardioSePuedeEscribir('duracion', '120')).toBe(true);
+    expect(cardioSePuedeEscribir('duracion', '1200')).toBe(false);
+    expect(cardioSePuedeEscribir('velocidad', '12,5')).toBe(true);
+    expect(cardioSePuedeEscribir('velocidad', '12,55')).toBe(false);
+    expect(cardioSePuedeEscribir('inclinacion', '-3')).toBe(true);
+    expect(cardioSePuedeEscribir('nivel', '123')).toBe(false);
+  });
+  it('el buscador encuentra tipos en español, inglés y propios', () => {
+    const tipos = tiposCardio([{ id: 'p1', nombre: 'Bici de aire', campos: ['nivel'] }]);
+    expect(buscarTiposCardio('eliptica', tipos).map((t) => t.id)).toEqual(['eliptica']);
+    expect(buscarTiposCardio('treadmill', tipos).map((t) => t.id)).toEqual(['cinta-andar', 'cinta-correr']);
+    expect(buscarTiposCardio('aire', tipos).map((t) => t.id)).toEqual(['p1']);
+    expect(buscarTiposCardio('el', tipos)).toEqual([]);
+  });
 });

@@ -27,6 +27,8 @@ export interface Ejercicio {
   repsMin: number;
   repsMax: number;
   musculos: MusculoDeEjercicio[];
+  /** El ejercicio «Cardio»: se apunta en tramos, no en series. */
+  esCardio?: boolean;
 }
 
 export interface Serie {
@@ -43,6 +45,8 @@ export interface Serie {
 export interface EjercicioHecho {
   ejercicioId: string;
   series: Serie[];
+  /** Solo en el cardio: el tipo (id), el esfuerzo 1–10 y los tramos. */
+  cardio?: { tipo: string | null; esfuerzo: number | null; tramos: import('./cardio.ts').Tramo[] };
 }
 
 export interface Entreno {

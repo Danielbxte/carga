@@ -14,3 +14,5 @@ export * from './racha.ts';
 export * from './progreso.ts';
 export * from './medidas.ts';
 export * from './limites.ts';
+export * from './unidades.ts';
+export * from './cardio.ts';
