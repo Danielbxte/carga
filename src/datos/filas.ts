@@ -38,6 +38,10 @@ export interface Perfil extends Sincronizable {
   /** Músculos que no quieres ver (siguen contando series por dentro). */
   musculos_ocultos: number[];
   mostrar_predefinidas: boolean;
+  /** Kilos o libras al enseñar y escribir pesos (se guarda siempre en kilos). */
+  unidad: 'kg' | 'lb';
+  /** Tipos de cardio propios. */
+  cardio_tipos?: { id: string; nombre: string; campos: ('velocidad' | 'inclinacion' | 'nivel' | 'ritmo' | 'distancia' | 'plantas')[] }[] | null;
   /** Qué medidas del cuerpo usas (null = las de siempre). */
   medidas?: { activas: string[]; propias: { id: string; nombre: string }[]; dosLados: boolean } | null;
 }
@@ -91,7 +95,21 @@ export interface EntrenoFila extends Sincronizable {
   alimentacion?: number | null;
 }
 
-export interface EntrenoEjercicio extends Sincronizable { id: string; entreno_id: string; ejercicio_id: string; orden: number }
+export interface EntrenoEjercicio extends Sincronizable { id: string; entreno_id: string; ejercicio_id: string; orden: number; cardio_tipo?: string | null; esfuerzo?: number | null }
+
+/** Un tramo de cardio (duración y los datos del tipo). */
+export interface TramoCardioFila extends Sincronizable {
+  id: string;
+  entreno_ejercicio_id: string;
+  orden: number;
+  duracion_seg: number;
+  velocidad: number | null;
+  inclinacion: number | null;
+  nivel: number | null;
+  ritmo: number | null;
+  distancia_km: number | null;
+  plantas: number | null;
+}
 
 export interface SerieFila extends Sincronizable {
   id: string;
@@ -123,11 +141,18 @@ export interface Borrador {
   activo: number;
   usarSugerencia: Record<string, boolean>;
   fin_descanso: number | null;
+  /** Unidad en la que se escriben los pesos de este entreno (si falta, kilos). */
+  unidad?: 'kg' | 'lb';
   ejercicios: {
     ejercicio_id: string;
     series: { kg: string; reps: string; rir: string; drop: boolean; hecha: boolean }[];
+    /** Solo en el cardio: tipo elegido, esfuerzo y tramos (lo escrito, en texto). */
+    cardio?: BorradorCardio;
   }[];
 }
 
 /** Plan del calendario: la rutina (tuya o predefinida) que quieres hacer un día que aún no ha llegado. */
 export interface Plan extends Sincronizable { id: string; fecha: string; rutina_id: string | null; predefinida: string | null }
+
+export interface TramoBorrador { min: string; velocidad: string; inclinacion: string; nivel: string; ritmo: string; distancia: string; plantas: string }
+export interface BorradorCardio { tipo: string | null; esfuerzo: number | null; tramos: TramoBorrador[] }

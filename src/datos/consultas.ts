@@ -4,6 +4,7 @@ import { db } from './db.ts';
 import { aBiblioteca, aEntrenos } from './mapeo.ts';
 import { PERFIL_INICIAL } from './escritura.ts';
 import type { Perfil, Plan, RegistroCorporal } from './filas.ts';
+import { aUnidad, etiquetaUnidad, pesoEn, type Unidad } from '../dominio/index.ts';
 
 /**
  * Lecturas para las pantallas. Son «en vivo»: si algo cambia en el móvil
@@ -56,7 +57,7 @@ export function useEjerciciosFilas() {
 
 /** Todos los entrenos (completos y parciales) en formato del dominio. */
 export function useEntrenos() {
-  return useLiveQuery(async () => aEntrenos(await db.entrenos.toArray(), await db.entreno_ejercicios.toArray(), await db.series.toArray()), []);
+  return useLiveQuery(async () => aEntrenos(await db.entrenos.toArray(), await db.entreno_ejercicios.toArray(), await db.series.toArray(), await db.tramos_cardio.toArray()), []);
 }
 
 export function useEntrenosFilas() {
@@ -87,4 +88,20 @@ export function useMedidas(): Map<string, RegistroCorporal[]> {
     for (const r of [...(filas ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha))) m.set(r.tipo, [...(m.get(r.tipo) ?? []), r]);
     return m;
   }, [filas]);
+}
+
+/** Kilos o libras, según Ajustes, con los ayudantes para enseñar pesos guardados en kilos. */
+export function useUnidad() {
+  const u: Unidad = usePerfil().unidad === 'lb' ? 'lb' : 'kg';
+  return useMemo(() => ({
+    u,
+    /** «KG» o «LB». */
+    et: etiquetaUnidad(u),
+    /** «kg» o «lb». */
+    min: u,
+    /** Número en la unidad elegida (para gráficas y cuentas). */
+    n: (kg: number) => aUnidad(kg, u),
+    /** Texto con coma decimal (1 decimal en libras, hasta 2 en kilos). */
+    p: (kg: number, dec?: 0 | 1 | 2) => pesoEn(kg, u, dec),
+  }), [u]);
 }
