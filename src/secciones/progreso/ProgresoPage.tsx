@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Boton, Cabecera, Dialogo, FilaDeslizable, FilaMusculo, Grafica, Radar, Segmentado, Titulo, useRecordado, Info, AvisoOrientativo } from '../../ui/index.ts';
-import { bloquesDe7Dias, pesoCorporalValido, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
-import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
+import { aKilos, LB_POR_KG, bloquesDe7Dias, pesoCorporalValido, cambioPorcentual, formatear, hoyLocal, indexar, objetivoDe, puntuar, sesionesDeEjercicio, sumarDias, volumenPorMusculo } from '../../dominio/index.ts';
+import { cambiarPerfil, useBiblioteca, useEjerciciosFilas, useEntrenos, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos, useUnidad } from '../../datos/index.ts';
 import { borrarPeso, guardarPeso } from './acciones.ts';
 import { Medidas } from './Medidas.tsx';
+import { CardioProgreso } from './CardioProgreso.tsx';
 
 type Vista = 'mus' | 'ex' | 'peso' | 'med';
 type MetricaEj = 'rm' | 'mejor' | 'ton';
@@ -90,6 +91,7 @@ function Musculos() {
 }
 
 function Ejercicios() {
+  const un = useUnidad();
   const biblioteca = useBiblioteca();
   const entrenos = useEntrenos();
   const fichas = useEjerciciosFilas();
@@ -113,10 +115,12 @@ function Ejercicios() {
     return exactos.length ? exactos : puntuados(true);
   }, [lista, texto]);
 
-  if (lista.length === 0) return <span className="c-empty__text">Cuando termines tu primer entrenamiento, aquí verás el 1RM estimado de cada ejercicio.</span>;
+  const hayCardio = !!entrenos?.some((e) => e.ejercicios.some((h) => h.cardio?.tramos.length));
+  if (lista.length === 0 && !hayCardio) return <span className="c-empty__text">Cuando termines tu primer entrenamiento, aquí verás el 1RM estimado de cada ejercicio.</span>;
 
   return (
     <>
+      {hayCardio && entrenos ? <CardioProgreso entrenos={entrenos} /> : null}
       {lista.length > 5 ? (
         <input className="c-field" type="search" placeholder="Buscar ejercicio: press, bench, pecho…" value={texto} onChange={(e) => setTexto(e.target.value)}
           style={{ textAlign: 'left', padding: '0 12px', fontWeight: 400, fontSize: 16 }} />
@@ -137,7 +141,7 @@ function Ejercicios() {
           const abierto = id === elegido;
           // La gráfica desplegada usa el periodo elegido (las filas siguen con las últimas sesiones)
           const enPeriodo = periodoEj === 'todo' ? todas : todas.filter((s) => s.fecha >= desdeDe(periodoEj));
-          const valores = enPeriodo.map((s) => (metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
+          const valores = enPeriodo.map((s) => un.n(metrica === 'rm' ? s.mejorRm ?? 0 : metrica === 'mejor' ? s.cargaMaxima : s.tonelaje));
           const cambio = valores.length > 1 ? cambioPorcentual(valores.at(-1)!, valores[0]) : null;
           return (
             <div key={id} style={{ borderBottom: '1px solid var(--hairline)' }}>
@@ -145,7 +149,7 @@ function Ejercicios() {
                 style={{ width: '100%', border: 0, borderBottom: 0, background: abierto ? 'var(--panel)' : 'transparent', textAlign: 'left', padding: '0 8px', font: 'inherit', fontSize: 16, fontWeight: 500, gap: 10 }}>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
                 <span style={{ display: 'flex', gap: 8, flex: 'none', whiteSpace: 'nowrap', alignItems: 'baseline' }}>
-                  <span style={{ font: '400 12px var(--font-mono)', color: 'var(--text)' }}>{formatear(Math.round(rms.at(-1)! * 10) / 10)} KG</span>
+                  <span style={{ font: '400 12px var(--font-mono)', color: 'var(--text)' }}>{un.p(rms.at(-1)!, 1)} {un.et}</span>
                   <span className={d && d > 0 ? 'c-up' : d && d < 0 ? 'c-down' : ''} style={{ font: '400 11px var(--font-mono)', minWidth: 52, textAlign: 'right' }}>{d === null ? '' : `${signo(d)} %`}</span>
                 </span>
               </button>
@@ -156,7 +160,7 @@ function Ejercicios() {
                   {valores.length === 0 ? <span className="c-empty__text">No lo has hecho en este periodo.</span> : (
                     <>
                       <div className="cabecera__fila">
-                        <span style={{ fontSize: 28, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} kg</span>
+                        <span style={{ fontSize: 28, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Math.round(valores.at(-1)! * 10) / 10)} {un.min}</span>
                         <span className={`c-label ${cambio && cambio > 0 ? 'c-up' : cambio && cambio < 0 ? 'c-down' : ''}`}>{cambio === null ? '' : `${signo(cambio)} % EN ${valores.length} ${valores.length === 1 ? 'SESIÓN' : 'SESIONES'}`}</span>
                       </div>
                       <Grafica valores={valores} decimales={metrica === 'ton' ? 0 : 1} etiquetas={[mes(enPeriodo[0].fecha), mes(enPeriodo.at(-1)!.fecha)]} descripcion={`${nombre}: evolución en el periodo`} />
@@ -182,6 +186,7 @@ const dia = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', y
 const fechaCorta = (iso: string) => dia.format(new Date(iso + 'T12:00')).replace('.', '').toUpperCase();
 
 function Peso() {
+  const un = useUnidad();
   const pesos = usePesos();
   const [texto, setTexto] = useState('');
   const [verProgreso, setVerProgreso] = useState(false);
@@ -191,28 +196,28 @@ function Peso() {
   const ultimo = pesos.at(-1);
 
   const guardarTexto = async () => {
-    if (!pesoCorporalValido(texto)) return;
+    if (!pesoCorporalValido(texto, un.u === 'lb' ? 1 / LB_POR_KG : 1)) return;
     const n = parseFloat(texto.replace(',', '.'));
-    await guardarPeso(Math.round(n * 10) / 10);
+    await guardarPeso(Math.round(aKilos(n, un.u) * 10) / 10);
     setTexto('');
   };
 
   const desde = sumarDias(hoy, -DIAS[periodo]);
   const enPeriodo = pesos.filter((p) => p.fecha >= desde);
-  const cambio = enPeriodo.length > 1 ? Math.round((Number(enPeriodo.at(-1)!.valor) - Number(enPeriodo[0].valor)) * 10) / 10 : null;
+  const cambio = enPeriodo.length > 1 ? Math.round(un.n(Number(enPeriodo.at(-1)!.valor) - Number(enPeriodo[0].valor)) * 10) / 10 : null;
 
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8, alignItems: 'end' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span className="c-label">PESO DE HOY (KG)</span>
-          <input className="c-field" inputMode="decimal" placeholder={ultimo ? formatear(Number(ultimo.valor)) : '75,0'} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void guardarTexto(); }} />
+          <span className="c-label">PESO DE HOY ({un.et})</span>
+          <input className="c-field" inputMode="decimal" placeholder={ultimo ? un.p(Number(ultimo.valor), 1) : un.u === 'lb' ? '165' : '75,0'} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void guardarTexto(); }} />
         </label>
         <Boton variante="principal" onClick={() => void guardarTexto()}>Guardar</Boton>
       </div>
       {ultimo ? (
         <div className="cabecera__fila">
-          <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{formatear(Number(ultimo.valor))} kg <span className="c-label">ACTUAL</span></span>
+          <span style={{ fontSize: 30, fontWeight: 500, color: 'var(--ink)' }}>{un.p(Number(ultimo.valor), 1)} {un.min} <span className="c-label">ACTUAL</span></span>
           <span className="c-label">{ultimo.fecha === hoy ? 'ACTUALIZADO HOY' : fechaCorta(ultimo.fecha)}</span>
         </div>
       ) : null}
@@ -227,8 +232,8 @@ function Peso() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12 }}>
               <Segmentado etiqueta="Periodo" valor={periodo} alCambiar={setPeriodo}
                 opciones={[{ valor: '1m', texto: '1 M' }, { valor: '3m', texto: '3 M' }, { valor: '6m', texto: '6 M' }, { valor: '1a', texto: '1 AÑO' }, { valor: 'todo', texto: 'TODO' }]} />
-              {cambio !== null ? <span className="c-label">{signo(cambio)} KG {NOMBRE_PERIODO[periodo]}</span> : null}
-              <GraficaTemporal puntos={enPeriodo.map((p) => ({ fecha: p.fecha, valor: Number(p.valor) }))} desde={periodo === 'todo' ? enPeriodo[0]?.fecha ?? hoy : desde} hasta={hoy} />
+              {cambio !== null ? <span className="c-label">{signo(cambio)} {un.et} {NOMBRE_PERIODO[periodo]}</span> : null}
+              <GraficaTemporal puntos={enPeriodo.map((p) => ({ fecha: p.fecha, valor: un.n(Number(p.valor)) }))} desde={periodo === 'todo' ? enPeriodo[0]?.fecha ?? hoy : desde} hasta={hoy} />
             </div>
           ) : null}
         </section>
@@ -239,13 +244,13 @@ function Peso() {
           <span className="c-label" style={{ display: 'block', padding: '8px 0' }}>REGISTROS · TOCA UNO PARA BORRARLO</span>
           {[...pesos].reverse().map((p, i, arr) => {
             const anterior = arr[i + 1];
-            const d = anterior ? Math.round((Number(p.valor) - Number(anterior.valor)) * 10) / 10 : null;
+            const d = anterior ? Math.round(un.n(Number(p.valor) - Number(anterior.valor)) * 10) / 10 : null;
             return (
               <button key={p.id} type="button" className="c-row" onClick={() => setABorrar(p.id)}
                 style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)' }}>
                 <span className="c-label" style={{ color: 'var(--ink)' }}>{fechaCorta(p.fecha)}</span>
                 <span style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}>
-                  <span style={{ font: '500 17px var(--font-display)' }}>{formatear(Number(p.valor))} kg</span>
+                  <span style={{ font: '500 17px var(--font-display)' }}>{un.p(Number(p.valor), 1)} {un.min}</span>
                   <span className={`c-label ${d && d < 0 ? 'c-up' : d && d > 0 ? 'c-down' : ''}`} style={{ minWidth: 40, textAlign: 'right' }}>{d === null ? '' : d === 0 ? '=' : signo(d)}</span>
                 </span>
               </button>
