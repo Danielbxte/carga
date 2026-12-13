@@ -1,15 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Boton, Cabecera, Dato, MapaCuerpo, Titulo, transicionDeColor, vibrar, type Intensidad } from '../../ui/index.ts';
-import { cambioPorcentual, contribucion, diferencia, formatear, formatearDuracion, resumirEntreno, textoHorario, ultimaVez } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, usePerfil } from '../../datos/index.ts';
+import { Boton, Cabecera, FiguraCuerpo, TextoAjustado, Titulo, compartirImagen, dibujarImagenEntreno, transicionDeColor, vibrar, type Intensidad } from '../../ui/index.ts';
+import { contribucion, ejerciciosDelResumen, formatear, resumirEntreno, textoHorario, textoTramo, tiposCardio, type Flecha } from '../../dominio/index.ts';
+import { useBiblioteca, useEntrenos, useEntrenosFilas, useMusculos, usePerfil, useUnidad } from '../../datos/index.ts';
 import { reabrirEntreno, valorarEntreno } from './acciones.ts';
 import { actualizarRutina, cambiosDeRutina, lineasDeEntreno, pendientesDe, rutinaDesdeEntreno } from '../inicio/acciones.ts';
 
 
+const corto = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+const largo = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
+const soloDia = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
+const limpiar = (t: string) => t.replace(/\./g, '').replace(/,/g, '').toUpperCase();
+/** «6 DIC» o, con día de la semana, «SÁB 13 DIC». */
+const fechaCorta = (iso: string, conDia = false) => limpiar((conDia ? corto : soloDia).format(new Date(iso + 'T12:00')));
+/** «SÁBADO 13 DIC». */
+const fechaLarga = (iso: string) => limpiar(largo.format(new Date(iso + 'T12:00')));
+/** «SEM 50 · 2026» (semana ISO). */
+function semanaDe(iso: string) {
+  const d = new Date(iso + 'T12:00');
+  const jueves = new Date(d); jueves.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+  const enero = new Date(jueves.getFullYear(), 0, 4);
+  const n = 1 + Math.round(((jueves.getTime() - enero.getTime()) / 86400000 - 3 + ((enero.getDay() + 6) % 7)) / 7);
+  return `SEM ${n} · ${jueves.getFullYear()}`;
+}
+/** «1:08» (horas:minutos). */
+const duracionCorta = (seg: number) => `${Math.floor(seg / 3600)}:${String(Math.floor((seg % 3600) / 60)).padStart(2, '0')}`;
+
 /**
- * Resumen al terminar: cifras y variación, valoraciones (se recogen solas al responder),
- * músculos trabajados y, desplegable, cada ejercicio serie a serie frente a la última vez.
+ * Resumen al terminar: cifras con su cambio frente a la última sesión de la rutina, valoraciones arriba,
+ * lo que has hecho (cuerpo y ejercicios; al tocar uno se ven sus series), compartir como imagen e ir al inicio.
  */
 export function ResumenPage() {
   const { id } = useParams();
@@ -24,7 +43,9 @@ export function ResumenPage() {
   const [sueno, setSueno] = useState<number | null>(null);
   const [alimentacion, setAlimentacion] = useState<number | null>(null);
   const [tocado, setTocado] = useState<number | null>(null);
-  const [verEjercicios, setVerEjercicios] = useState(false);
+  const [abiertoEj, setAbiertoEj] = useState<number | null>(null);
+  const [compartiendo, setCompartiendo] = useState(false);
+  const unidad = useUnidad();
   const [nombreRutina, setNombreRutina] = useState('');
   const [guardada, setGuardada] = useState<{ id: string; nombre: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -69,8 +90,8 @@ export function ResumenPage() {
     const ocultos = new Set(perfil.musculos_ocultos ?? []);
     const intensidad = new Map<number, Intensidad>([...series.keys()].filter((m) => !ocultos.has(m)).map((m) => [m, directo.has(m) ? 'fuerte' : 'suave']));
 
-    const ejercicios = entreno.ejercicios.map((h) => ({ h, previa: ultimaVez(otros, h.ejercicioId) }));
-    return { entreno, resumen, anterior, series, intensidad, ejercicios, aportes };
+    const lista = ejerciciosDelResumen(entreno, otros, biblioteca);
+    return { entreno, resumen, anterior, fechaPrevia: previa?.fecha ?? null, series, intensidad, lista, aportes };
   }, [biblioteca, entrenos, fila, filas, id, perfil]);
 
   const rutinaId = fila?.rutina_id ?? null;
@@ -85,7 +106,6 @@ export function ResumenPage() {
   if (!fila || !datos) return <div className="pantalla" aria-busy="true" />;
   const { resumen, anterior } = datos;
   const nombre = (ejercicioId: string) => biblioteca?.get(ejercicioId)?.nombre ?? 'Ejercicio';
-  const cambio = anterior ? cambioPorcentual(resumen.tonelaje, anterior.tonelaje) : null;
   const musculoTocado = musculos.find((m) => m.id === tocado && datos.intensidad.has(m.id));
 
   const valorar = (campo: 'calidad' | 'dificultad' | 'sueno' | 'alimentacion', v: number | null) => {
@@ -110,31 +130,96 @@ export function ResumenPage() {
     pendientes.sinAnotar ? `${pendientes.sinAnotar} ${pendientes.sinAnotar === 1 ? 'serie sin anotar' : 'series sin anotar'}` : '',
   ].filter(Boolean).join(' y ');
 
+  const un = unidad;
+  const deltas = anterior ? { series: resumen.series - anterior.series, reps: resumen.reps - anterior.reps, tonelaje: un.n(resumen.tonelaje) - un.n(anterior.tonelaje) } : null;
+  const frenteA = anterior && datos.fechaPrevia ? `FRENTE A TU ÚLTIMA SESIÓN DE ${fila.nombre.toUpperCase()} · ${fechaCorta(datos.fechaPrevia)}` : null;
+  const compartir = async () => {
+    setCompartiendo(true);
+    try {
+      const blob = await dibujarImagenEntreno({
+        fecha: fechaLarga(fila.fecha), semana: semanaDe(fila.fecha), nombre: fila.nombre,
+        duracion: resumen.duracion !== null ? duracionCorta(resumen.duracion) : '—',
+        series: resumen.series, reps: resumen.reps, tonelaje: un.n(resumen.tonelaje), etiquetaTonelaje: un.u === 'lb' ? 'LB MOVIDAS' : 'KG MOVIDOS',
+        cambios: deltas, frenteA, intensidad: datos.intensidad,
+        ejercicios: datos.lista.map((x) => ({ nombre: nombre(x.ejercicioId), series: x.series, detalle: x.cardio ? `${x.cardio.minutos} min` : undefined, flecha: x.flecha, record: x.record })),
+      });
+      await compartirImagen(blob, `carga-${fila.fecha}.png`, fila.nombre);
+    } finally { setCompartiendo(false); }
+  };
+
   return (
     <div className="pantalla" onClick={() => setTocado(null)}>
-      <Cabecera izquierda="VOLVER AL ENTRENAMIENTO" alVolver={() => void volver()} derecha={resumen.duracion !== null ? formatearDuracion(resumen.duracion) : undefined}>
-        <span className="c-label">ENTRENAMIENTO TERMINADO{textoHorario(fila.inicio, fila.fin) ? ` · ${textoHorario(fila.inicio, fila.fin)}` : ''}</span>
+      <Cabecera izquierda="VOLVER AL ENTRENAMIENTO" alVolver={() => void volver()}>
+        <span className="c-label">{fechaCorta(fila.fecha, true)}{textoHorario(fila.inicio, fila.fin) ? ` · ${textoHorario(fila.inicio, fila.fin)}` : ''}</span>
         <Titulo>{fila.nombre}</Titulo>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-          <Dato valor={String(resumen.series)} etiqueta="SERIES" tono="cabecera" />
-          <Dato valor={String(resumen.reps)} etiqueta="REPETICIONES" tono="cabecera" />
-          <Dato valor={new Intl.NumberFormat('es-ES').format(Math.round(resumen.tonelaje))} etiqueta="KG · TONELAJE" tono="cabecera" />
+        <div className="resumen__cifras">
+          <Cifra valor={resumen.duracion !== null ? duracionCorta(resumen.duracion) : '—'} etiqueta="DURACIÓN" />
+          <Cifra valor={String(resumen.series)} etiqueta="SERIES" cambio={deltas?.series} />
+          <Cifra valor={String(resumen.reps)} etiqueta="REPS" cambio={deltas?.reps} />
+          <Cifra valor={un.p(resumen.tonelaje, 0)} etiqueta={`${un.et} TONELAJE`} cambio={deltas ? Math.round(deltas.tonelaje) : undefined} />
         </div>
+        {frenteA ? <span className="c-label resumen__frente">{frenteA}</span> : null}
       </Cabecera>
 
       <div className="pantalla__contenido">
-        {cambio !== null ? (
-          <Dato valor={`${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${Math.abs(cambio)} %`} etiqueta="TONELAJE FRENTE A LA ÚLTIMA VEZ" tono={cambio > 0 ? 'sube' : cambio < 0 ? 'baja' : 'normal'} />
-        ) : null}
-
         <Valoracion etiqueta="CALIDAD" pregunta="¿QUÉ TAL HA IDO?" valor={calidad} alResponder={(v) => valorar('calidad', v)} />
         <Valoracion etiqueta="DIFICULTAD" pregunta="¿CUÁNTO TE HA COSTADO?" valor={dificultad} alResponder={(v) => valorar('dificultad', v)} />
         <Valoracion etiqueta="SUEÑO" pregunta="¿QUÉ TAL HAS DORMIDO?" valor={sueno} alResponder={(v) => valorar('sueno', v)} />
         <Valoracion etiqueta="ALIMENTACIÓN" pregunta="¿QUÉ TAL HAS COMIDO?" valor={alimentacion} alResponder={(v) => valorar('alimentacion', v)} />
 
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="cabecera__fila"><h2 className="subtitulo">Músculos trabajados</h2></div>
-          <MapaCuerpo intensidad={datos.intensidad} leyenda={['DIRECTO', 'INDIRECTO']} seleccionado={tocado} alTocar={(m) => setTocado(m === tocado ? null : m)} />
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--hairline)', paddingTop: 18 }}>
+          <h2 className="subtitulo">Lo que has hecho</h2>
+          <div className="resumen__medio">
+            <div className="resumen__cuerpos">
+              <FiguraCuerpo lado="frente" ancho={62} intensidad={datos.intensidad} seleccionado={tocado} alTocar={(m) => setTocado(m === tocado ? null : m)} />
+              <FiguraCuerpo lado="espalda" ancho={62} intensidad={datos.intensidad} seleccionado={tocado} alTocar={(m) => setTocado(m === tocado ? null : m)} />
+              <div className="resumen__leyenda c-label">
+                <span><i style={{ background: 'var(--accent-light)' }} />DIRECTO</span>
+                <span><i style={{ background: 'var(--accent)' }} />INDIRECTO</span>
+              </div>
+            </div>
+            <div className="resumen__lista">
+              {datos.lista.map((x, i) => {
+                const h = datos.entreno.ejercicios[i];
+                const abierto = abiertoEj === i;
+                let n = 0;
+                return (
+                  <div key={`${x.ejercicioId}-${i}`} className="resumen__ej">
+                    <button type="button" className="resumen__fila" aria-expanded={abierto} onClick={(e) => { e.stopPropagation(); setAbiertoEj(abierto ? null : i); }}>
+                      <span className="resumen__nombre">{nombre(x.ejercicioId)}{x.record ? <span className="resumen__record">RÉCORD</span> : null}</span>
+                      <span className="resumen__series">{x.cardio ? `${x.cardio.minutos} min` : `${x.series} ${x.series === 1 ? 'serie' : 'series'}`}<Flecha f={x.flecha} /></span>
+                    </button>
+                    {abierto ? (
+                      <div className="resumen__detalle">
+                        {h.cardio ? (
+                          <>
+                            <span className="c-label">{(tiposCardio(perfil.cardio_tipos).find((t) => t.id === h.cardio!.tipo)?.nombre ?? 'Cardio').toUpperCase()}{x.cardio?.km != null ? ` · ${formatear(x.cardio.km)} KM` : ''}{h.cardio.esfuerzo ? ` · ESFUERZO ${h.cardio.esfuerzo}` : ''}</span>
+                            {h.cardio.tramos.map((t, j) => (
+                              <div key={j} className="resumen__serie">
+                                <span className="c-label">{String(j + 1).padStart(2, '0')}</span>
+                                <span>{Math.round(t.duracion / 60)} min</span>
+                                <span className="c-label">{textoTramo(t)}</span>
+                              </div>
+                            ))}
+                          </>
+                        ) : null}
+                        {h.series.map((s, j) => {
+                          const drop = !!s.esDropset;
+                          return (
+                            <div key={j} className="resumen__serie">
+                              <span className="c-label" style={{ color: drop ? 'var(--drop)' : undefined }}>{drop ? 'DROP' : String(++n).padStart(2, '0')}</span>
+                              <span>{s.kg < 0 ? '−' : ''}{un.p(Math.abs(s.kg))} {un.min} × {s.reps}</span>
+                              <span className="c-label">{s.rir != null ? `RIR ${s.rir}` : ''}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
           {musculoTocado ? (
             <div onClick={(e) => e.stopPropagation()} style={{ borderTop: '1px solid var(--hairline)', animation: 'c-sheet-in var(--dur-enter) var(--ease-ios) both' }}>
               <div className="c-row">
@@ -153,52 +238,13 @@ export function ResumenPage() {
           ) : null}
         </section>
 
-        <section>
-          <button type="button" aria-expanded={verEjercicios} onClick={() => setVerEjercicios(!verEjercicios)} className="c-row"
-            style={{ width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)', padding: 0, cursor: 'pointer', color: 'var(--ink)' }}>
-            <span className="c-label" style={{ color: 'var(--ink)' }}>VER EJERCICIOS</span><span className="c-row__meta">{datos.ejercicios.length} {verEjercicios ? '−' : '+'}</span>
-          </button>
-          {verEjercicios ? datos.ejercicios.map(({ h, previa }, i) => {
-            const previas = previa?.series.filter((s) => !s.esDropset) ?? [];
-            let n = 0;
-            return (
-              <div key={`${h.ejercicioId}-${i}`} style={{ padding: '12px 0', borderBottom: '1px solid var(--hairline)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ font: '500 17px var(--font-display)', color: 'var(--ink)' }}>{String(i + 1).padStart(2, '0')}&nbsp;&nbsp;{nombre(h.ejercicioId)}</span>
-                {h.series.map((s, j) => {
-                  const drop = !!s.esDropset;
-                  const p = drop ? undefined : previas[n];
-                  const etiqueta = drop ? 'DROP' : String(++n).padStart(2, '0');
-                  const dKg = drop || !p ? null : diferencia('kg', s.kg, p.kg);
-                  const dReps = drop || !p ? null : diferencia('reps', s.reps, p.reps);
-                  return (
-                    <div key={j} style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) auto', alignItems: 'baseline', gap: 8 }}>
-                      <span className="c-label" style={{ color: drop ? 'var(--drop)' : undefined }}>{etiqueta}</span>
-                      <span style={{ font: '500 16px var(--font-display)', color: 'var(--ink)' }}>
-                        {s.kg < 0 ? '−' : ''}{formatear(s.kg)} kg × {s.reps}{s.rir != null ? <span className="c-label"> @{s.rir}</span> : null}
-                      </span>
-                      <span className="c-label" style={{ display: 'flex', gap: 8 }}>
-                        {drop ? null : !p ? <span className="c-up">SERIE AÑADIDA</span> : (
-                          <>
-                            <Cambio d={dKg!} />
-                            <Cambio d={dReps!} sufijo={dReps!.texto === '=' ? '' : Math.abs(s.reps - p.reps) === 1 ? ' REP' : ' REPS'} />
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          }) : null}
-        </section>
-
         {/* Entreno libre: se puede guardar como rutina propia */}
         {guardada ? (
           <div className="cabecera__fila" style={{ minHeight: 44, borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }}>
             <span className="c-label" style={{ color: 'var(--ink)' }}>✓ GUARDADO COMO «{guardada.nombre.toUpperCase()}»</span>
             <button type="button" className="c-label" onClick={() => navegar(`/rutina/${guardada.id}`)} style={{ background: 'none', border: 0, padding: '12px 0', color: 'var(--accent-light)', cursor: 'pointer' }}>VER RUTINA →</button>
           </div>
-        ) : !fila.rutina_id && datos.ejercicios.length ? (
+        ) : !fila.rutina_id && datos.lista.length ? (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }} onClick={(e) => e.stopPropagation()}>
             <span className="c-label">GUARDAR COMO RUTINA · MISMOS EJERCICIOS Y SERIES</span>
             <input className="c-field" placeholder="Nombre de la rutina" value={nombreRutina} onChange={(e) => setNombreRutina(e.target.value)}
@@ -229,6 +275,12 @@ export function ResumenPage() {
           )
         ) : null}
 
+        <Boton variante="contorno" disabled={compartiendo} onClick={(e) => { e.stopPropagation(); void compartir(); }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8" /></svg>
+            {compartiendo ? 'Preparando imagen…' : 'Compartir'}
+          </span>
+        </Boton>
         <Boton variante="principal" onClick={(e) => { const el = e.currentTarget; transicionDeColor(el, () => navegar('/', { replace: true })); }}>Ir al inicio</Boton>
       </div>
 
@@ -248,9 +300,21 @@ export function ResumenPage() {
   );
 }
 
-function Cambio({ d, sufijo = '' }: { d: { texto: string; signo: string }; sufijo?: string }) {
-  if (d.texto === '=') return <span>=</span>;
-  return <span className={d.signo === 'sube' ? 'c-up' : d.signo === 'baja' ? 'c-down' : ''}>{d.texto}{sufijo}</span>;
+function Cifra({ valor, etiqueta, cambio }: { valor: string; etiqueta: string; cambio?: number }) {
+  return (
+    <div className="resumen__cifra">
+      <b><TextoAjustado maximo={30} minimo={16}>{valor}</TextoAjustado></b>
+      <span className="c-label" style={{ color: 'var(--haze)' }}>{etiqueta}</span>
+      <i className={cambio === undefined ? '' : cambio > 0 ? 'c-up' : cambio < 0 ? 'resumen__baja' : 'resumen__igual'}>
+        {cambio === undefined ? '\u00a0' : cambio === 0 ? '=' : `${cambio > 0 ? '▲ +' : '▼ −'}${new Intl.NumberFormat('es-ES').format(Math.abs(cambio))}`}
+      </i>
+    </div>
+  );
+}
+
+function Flecha({ f }: { f: Flecha }) {
+  if (f === 'nuevo') return <em className="resumen__flecha resumen__flecha--nuevo">NUEVO</em>;
+  return <em className={`resumen__flecha ${f === 'sube' ? 'c-up' : f === 'baja' ? 'resumen__baja' : 'resumen__igual'}`}>{f === 'sube' ? '▲' : f === 'baja' ? '▼' : '='}</em>;
 }
 
 /**

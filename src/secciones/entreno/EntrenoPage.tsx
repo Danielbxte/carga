@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { Aviso, BarraSuperior, Boton, Descanso, Dialogo, FichaEjercicio, FilaSerie, HojaAcciones, TiraOrdenable } from '../../ui/index.ts';
-import { formatearDuracion } from '../../dominio/index.ts';
+import { aKilos, etiquetaUnidad, formatearDuracion, leerNumero, pesoCorporalValido, pesoEn, LB_POR_KG } from '../../dominio/index.ts';
+import { guardarPeso } from '../progreso/acciones.ts';
 import { usePerfil } from '../../datos/index.ts';
 import { useEntreno } from './useEntreno.ts';
 import { descartarEntreno, terminarEntreno } from './acciones.ts';
 import { usePantallaEncendida } from './usePantallaEncendida.ts';
 import { ElegirEjercicio } from './ElegirEjercicio.tsx';
+import { CardioPanel } from './CardioPanel.tsx';
 import { FichaEditor } from '../mas/FichaPage.tsx';
 import { HistorialEjercicio } from '../progreso/HistorialEjercicio.tsx';
 import { useEntrenos } from '../../datos/index.ts';
@@ -15,7 +17,6 @@ type Menu = { tipo: 'entreno' } | { tipo: 'ejercicio' } | { tipo: 'serie'; indic
 type Confirmacion = 'descartar' | 'terminar' | 'quitar-ejercicio' | { borrarSerie: number } | null;
 type Elegir = 'añadir' | 'cambiar' | null;
 
-const fecha = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 
 export function EntrenoPage() {
   const e = useEntreno();
@@ -29,6 +30,7 @@ export function EntrenoPage() {
   const terminando = useRef(false);
   /** Capas que se abren encima del entreno (sin salir de él). */
   const [capa, setCapa] = useState<'historial' | 'ficha' | null>(null);
+  const [escribirPc, setEscribirPc] = useState<string | null>(null);
   const entrenos = useEntrenos();
   usePantallaEncendida(e.pantallaEncendida && !!e.borrador);
 
@@ -46,6 +48,15 @@ export function EntrenoPage() {
     await e.guardarYa();
     const id = await terminarEntreno(b, e.pesoCorporal);
     navegar(`/entreno/resumen/${id}`, { replace: true });
+  };
+
+  const u = b.unidad ?? 'kg';
+  const pcValido = escribirPc !== null && pesoCorporalValido(escribirPc, u === 'lb' ? 1 / LB_POR_KG : 1);
+  const guardarPc = async () => {
+    const n = escribirPc === null ? null : leerNumero(escribirPc);
+    if (n === null || !pcValido) return;
+    await guardarPeso(Math.round(aKilos(n, u) * 10) / 10);
+    setEscribirPc(null);
   };
 
   return (
@@ -76,22 +87,41 @@ export function EntrenoPage() {
             <span style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel)', fontSize: 24, fontWeight: 500, color: 'var(--ink)' }}>{String(e.activo + 1).padStart(2, '0')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <h2 className="subtitulo" style={{ fontSize: 30, lineHeight: 1 }}>{ficha.nombre}</h2>
-              <span className="c-label">{ficha.reps_min}–{ficha.reps_max} REPS · RIR {ficha.rir_objetivo ?? perfil.rir_objetivo}{actual.anterior ? ` · ÚLTIMA\u00a0${fecha.format(new Date(actual.anterior.fecha)).toUpperCase().replace(/ /g, '\u00a0')}` : ' · PRIMERA VEZ'}</span>
+              <span className="c-label">{actual.cardio ? 'TRAMOS · DURACIÓN Y DATOS' : <>{ficha.reps_min}–{ficha.reps_max} REPS · RIR {ficha.rir_objetivo ?? perfil.rir_objetivo}{actual.anterior ? '' : ' · PRIMERA VEZ'}</>}</span>
             </div>
             <Boton variante="contorno" aria-label="Opciones del ejercicio" style={{ padding: 0, fontSize: 20, borderColor: 'var(--hairline)' }} onClick={() => setMenu({ tipo: 'ejercicio' })}>⋮</Boton>
           </div>
 
+          {actual.cardio ? <CardioPanel cardio={actual.cardio} alCambiar={e.cambiarCardio} /> : (<>
           {actual.estancado ? <Aviso tipo="error" texto={`ESTANCADO · ${perfil.estanc_sesiones} SESIONES SIN MEJORAR ${perfil.estanc_metrica === 'carga' ? 'LA CARGA MÁXIMA' : perfil.estanc_metrica === 'tonelaje' ? 'EL VOLUMEN DE CARGA' : 'EL 1RM ESTIMADO'}`} /> : null}
 
           <div className="c-setrow">
-            <span /><span className="c-label" style={{ textAlign: 'center' }}>PESO</span><span className="c-label" style={{ textAlign: 'center' }}>REP.</span><span className="c-label" style={{ textAlign: 'center' }}>RIR</span><span />
+            <span /><span className="c-label" style={{ textAlign: 'center' }}>{ficha.peso_corporal ? 'LASTRE' : u === 'lb' ? 'PESO LB' : 'PESO'}</span><span className="c-label" style={{ textAlign: 'center' }}>REP.</span><span className="c-label" style={{ textAlign: 'center' }}>RIR</span><span />
           </div>
+          {ficha.peso_corporal ? (
+            <div className="peso-corporal">
+              {escribirPc !== null ? (
+                <form className="peso-corporal__form" onSubmit={(ev) => { ev.preventDefault(); guardarPc(); }}>
+                  <input className={`c-field${escribirPc && !pcValido ? ' c-field--mal' : ''}`} inputMode="decimal" autoFocus placeholder={u === 'lb' ? '170' : '78,4'} aria-label={`Tu peso corporal en ${etiquetaUnidad(u).toLowerCase()}`}
+                    value={escribirPc} onChange={(ev) => { const v = ev.target.value.replace('.', ','); if (/^\d{0,3}(,\d?)?$/.test(v)) setEscribirPc(v); }} />
+                  <span className="c-label">{etiquetaUnidad(u)}</span>
+                  <Boton type="submit" disabled={!escribirPc || !pcValido}>Guardar</Boton>
+                  <button type="button" className="c-label peso-corporal__enlace" onClick={() => setEscribirPc(null)}>CANCELAR</button>
+                </form>
+              ) : e.pesoCorporal !== null ? (
+                <span className="c-label">+{pesoEn(e.pesoCorporal, u, 1)}{'\u00a0'}{etiquetaUnidad(u)} CORPORAL</span>
+              ) : (
+                <button type="button" className="c-label peso-corporal__enlace" onClick={() => setEscribirPc('')}>+ AÑADIR PESO CORPORAL</button>
+              )}
+            </div>
+          ) : null}
           {actual.filas.map((f) => (
             <FilaSerie key={f.indice} etiqueta={f.etiqueta} numero={f.numero} valores={f.valores} pistas={f.pistas} diferencias={f.diferencias} malos={f.malos} hecha={f.hecha}
               alCambiar={(campo, valor) => e.escribir(f.indice, campo, valor)} alMenu={() => setMenu({ tipo: 'serie', indice: f.indice })} />
           ))}
 
           <Boton onClick={() => e.añadirSerie()}>Añadir serie</Boton>
+          </>)}
           {ficha.nota ? (
             <div className="c-row" style={{ borderTop: '1px solid var(--hairline)' }}><span>Notas</span><span className="c-row__meta" style={{ maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ficha.nota.toUpperCase()}</span></div>
           ) : null}
@@ -167,7 +197,7 @@ export function EntrenoPage() {
         grupo={elegir === 'cambiar' ? ficha?.grupo : undefined}
         yaIncluidos={b.ejercicios.map((x) => x.ejercicio_id)}
         alCerrar={() => setElegir(null)}
-        alElegir={(ids) => { if (elegir === 'cambiar') e.cambiarEjercicio(ids[0]); else e.añadirEjercicios(ids); setElegir(null); }}
+        alElegir={(ids, cardioTipo) => { if (elegir === 'cambiar') e.cambiarEjercicio(ids[0], cardioTipo); else e.añadirEjercicios(ids, cardioTipo); setElegir(null); }}
       />
       {capa === 'historial' && ficha ? <HistorialEjercicio ejercicioId={ficha.id} volver="ENTRENAMIENTO" alCerrar={() => setCapa(null)} /> : null}
       {capa === 'ficha' && ficha ? (

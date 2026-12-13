@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { indexar, puntuar, type Indice } from '../../dominio/index.ts';
-import { db, useEjerciciosFilas, useMusculos, usePerfil, type Musculo, type TipoCarga } from '../../datos/index.ts';
+import { buscarTiposCardio, indexar, puntuar, tiposCardio, type Indice } from '../../dominio/index.ts';
+import { CATALOGO_CARDIO, db, useEjerciciosFilas, useMusculos, usePerfil, type Musculo, type TipoCarga } from '../../datos/index.ts';
 import { useSalida } from '../../ui/index.ts';
 import { fichaNueva, GRUPOS, guardarFicha } from '../mas/acciones.ts';
 
@@ -21,7 +21,8 @@ interface Props {
   grupo?: string;
   /** Ejercicios que ya están (se marcan como «YA ESTÁ»). */
   yaIncluidos?: string[];
-  alElegir: (ejercicioIds: string[]) => void;
+  /** cardioTipo: si se eligió «Cardio (tipo)» desde el buscador. */
+  alElegir: (ejercicioIds: string[], cardioTipo?: string | null) => void;
   alCerrar: () => void;
 }
 
@@ -39,6 +40,11 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
   const [filtro, setFiltro] = useState<string | null>(null);
   const [elegidos, setElegidos] = useState<string[]>([]);
   const [creando, setCreando] = useState(false);
+  const [cardioTipo, setCardioTipo] = useState<string | null>(null);
+  const perfil = usePerfil();
+  const cardio = ejercicios.find((e) => e.catalogo_id === CATALOGO_CARDIO);
+  // Escribir «elíptica», «cinta», «bike»… ofrece «Cardio (tipo)» arriba de la lista
+  const tiposEncontrados = cardio && texto.trim() ? buscarTiposCardio(texto, tiposCardio(perfil.cardio_tipos)) : [];
 
   /** Por ejercicio: palabras de su nombre, traducción, grupo, carga y músculos (con su grupo). */
   const indices = useMemo(() => {
@@ -77,13 +83,20 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
   const { montada, saliendo } = useSalida(abierta);
   if (!montada) return null;
 
-  const limpiar = () => { setTexto(''); setElegidos([]); setFiltro(null); setCreando(false); };
+  const limpiar = () => { setTexto(''); setElegidos([]); setFiltro(null); setCreando(false); setCardioTipo(null); };
   const cerrar = () => { limpiar(); alCerrar(); };
   const tocar = (id: string) => {
-    if (!varios) { limpiar(); alElegir([id]); return; }
+    if (!varios) { const t = cardioTipo; limpiar(); alElegir([id], t); return; }
     setElegidos((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
   };
-  const confirmar = () => { const ids = elegidos; limpiar(); alElegir(ids); };
+  const confirmar = () => { const ids = elegidos, t = cardioTipo; limpiar(); alElegir(ids, t); };
+  const tocarCardio = (tipo: string) => {
+    if (!cardio) return;
+    if (!varios) { limpiar(); alElegir([cardio.id], tipo); return; }
+    if (elegidos.includes(cardio.id) && cardioTipo === tipo) { setElegidos((xs) => xs.filter((x) => x !== cardio.id)); setCardioTipo(null); return; }
+    setCardioTipo(tipo);
+    setElegidos((xs) => (xs.includes(cardio.id) ? xs : [...xs, cardio.id]));
+  };
   const alCrear = (id: string) => { setCreando(false); setTexto(''); tocar(id); };
 
   return (
@@ -112,8 +125,18 @@ export function ElegirEjercicio({ abierta, titulo, varios = false, grupo, yaIncl
             </div>
 
             <div style={{ overflowY: 'auto', marginTop: 6, flex: 1, minHeight: 0 }}>
-              {parecidos ? <span className="c-label" style={{ display: 'block', padding: '8px 0' }}>NADA EXACTO CON «{texto.toUpperCase()}» · QUIZÁ ES ALGUNO DE ESTOS:</span> : null}
-              {lista.map((e) => {
+              {parecidos && !tiposEncontrados.length ? <span className="c-label" style={{ display: 'block', padding: '8px 0' }}>NADA EXACTO CON «{texto.toUpperCase()}» · QUIZÁ ES ALGUNO DE ESTOS:</span> : null}
+              {tiposEncontrados.map((t) => {
+                const n = cardio && cardioTipo === t.id ? elegidos.indexOf(cardio.id) + 1 : 0;
+                return (
+                  <button key={`cardio-${t.id}`} type="button" onClick={() => tocarCardio(t.id)} aria-pressed={n > 0} className="elegir__fila" data-elegido={n > 0 || undefined}>
+                    <span className="elegir__num">{n || (varios ? '' : '→')}</span>
+                    <span className="elegir__nombre">Cardio <small>({t.nombre.toLowerCase()})</small></span>
+                    <span className="c-label">CARDIO</span>
+                  </button>
+                );
+              })}
+              {(parecidos && tiposEncontrados.length ? [] : lista).map((e) => {
                 const n = elegidos.indexOf(e.id) + 1;
                 const ya = yaIncluidos.includes(e.id);
                 return (
