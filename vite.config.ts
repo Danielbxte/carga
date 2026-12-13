@@ -32,6 +32,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         globIgnores: ['**/arranque-*.png'],
         navigateFallback: '/carga/index.html',
+        // Avisos al acabar el descanso (notificaciones push)
+        importScripts: ['aviso-push.js'],
       },
     }),
   ],
