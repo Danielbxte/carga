@@ -1,4 +1,4 @@
-import { avisoLimite, type Diferencia } from '../dominio/index.ts';
+import { avisoLimite, sePuedeEscribir, type Diferencia } from '../dominio/index.ts';
 
 /** SetRow: una serie con peso, reps, RIR, diferencias y menú. */
 export interface ValoresSerie {
@@ -36,7 +36,11 @@ export function FilaSerie({ etiqueta, numero, valores, pistas, diferencias, malo
         value={valores[c]}
         style={valores[c].length >= 7 ? { fontSize: 15 } : valores[c].length >= 5 ? { fontSize: 17 } : undefined}
         placeholder={pistas[c] ?? ''}
-        onChange={(e) => alCambiar(c, e.target.value.replace('.', ','))}
+        onChange={(e) => {
+          const v = e.target.value.replace('.', ',');
+          // si la tecla se pasa de las cifras permitidas, simplemente no se escribe
+          if (sePuedeEscribir(c, v)) alCambiar(c, v);
+        }}
       />
       {malos[c]
         ? <span className="c-delta c-mal">{avisoLimite(c)}</span>

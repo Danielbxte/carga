@@ -40,16 +40,18 @@ const clase = (i?: Intensidad) => (i === 'fuerte' ? 'm-goal' : i === 'suave' ? '
 
 interface PropsFigura {
   bloques: Bloque[];
+  /** Ancho en píxeles (el alto va en proporción). Por defecto 140. */
+  ancho?: number;
   intensidad: Map<number, Intensidad>;
   nombre: string;
   seleccionado?: number | null;
   alTocar?: (musculoId: number) => void;
 }
 
-function Figura({ bloques, intensidad, nombre, seleccionado, alTocar }: PropsFigura) {
+function Figura({ bloques, intensidad, nombre, seleccionado, alTocar, ancho = 140 }: PropsFigura) {
   return (
     <div className="c-map__fig">
-      <svg width="140" height="250" viewBox="0 0 140 250" role="img" aria-label={`Cuerpo de ${nombre.toLowerCase()}`}>
+      <svg width={ancho} height={Math.round((ancho * 250) / 140)} viewBox="0 0 140 250" role="img" aria-label={`Cuerpo de ${nombre.toLowerCase()}`}>
         <circle cx="70" cy="18" r="13" className="m-idle" />
         {bloques.map(([x, y, w, h, m], i) => (
           <rect key={i} x={x} y={y} width={w} height={h} className={clase(intensidad.get(m))}
@@ -84,5 +86,17 @@ export function MapaCuerpo({ intensidad, leyenda = ['OBJETIVO', 'EN CURSO'], sel
         <span><i style={{ background: 'var(--idle)', outline: '1px solid var(--line-strong)' }} />SIN SERIES</span>
       </div>
     </>
+  );
+}
+
+/** Bloques de cada lado del cuerpo (también los usa la imagen para compartir). */
+export const BLOQUES_CUERPO = { frente: FRENTE, espalda: ESPALDA };
+
+/** Un solo lado del cuerpo, del tamaño que se pida (el resumen los pone uno encima del otro). */
+export function FiguraCuerpo({ lado, intensidad, ancho, seleccionado, alTocar }: { lado: 'frente' | 'espalda'; intensidad: Map<number, Intensidad>; ancho?: number; seleccionado?: number | null; alTocar?: (musculoId: number) => void }) {
+  return (
+    <div className="c-map c-map--uno">
+      <Figura bloques={lado === 'frente' ? FRENTE : ESPALDA} nombre={lado === 'frente' ? 'FRENTE' : 'ESPALDA'} intensidad={intensidad} ancho={ancho} seleccionado={seleccionado} alTocar={alTocar} />
+    </div>
   );
 }
