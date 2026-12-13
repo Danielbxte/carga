@@ -5,7 +5,7 @@ import {
   bloquesDe7Dias, diasEntre, franjaDe, hoyLocal, lunesDe, objetivoDe, progresoMedioPorBloque, racha, resumirEntreno,
   sesionesDeEjercicio, sumarDias, volumenPorMusculo, CONFIG_MEDIDAS_INICIAL, nombreDeTipo, type Bloque,
 } from '../../dominio/index.ts';
-import { useBiblioteca, useEntrenos, useEntrenosFilas, useMedidas, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos } from '../../datos/index.ts';
+import { useBiblioteca, useEntrenos, useEntrenosFilas, useMedidas, useMusculos, useObjetivosPersonalizados, usePerfil, usePesos, useUnidad } from '../../datos/index.ts';
 
 type Periodo = '1m' | '3m' | '6m' | '1a';
 const SEMANAS: Record<Periodo, number> = { '1m': 5, '3m': 13, '6m': 26, '1a': 52 };
@@ -26,6 +26,7 @@ const horasMin = (seg: number) => { const h = Math.floor(seg / 3600), m = Math.r
 
 /** Informe de progreso para guardar en PDF: resumen tipo «Wrapped», constancia, músculos, ejercicios, sensaciones y peso. */
 export function InformePage() {
+  const un = useUnidad();
   const [periodo, setPeriodo] = useRecordado<Periodo>('informe.periodo', '3m');
   const biblioteca = useBiblioteca();
   const entrenos = useEntrenos();
@@ -153,7 +154,7 @@ export function InformePage() {
 
           <section className="inf-wrapped">
             <span className="inf-mono">{EN_NUMEROS[periodo]}</span>
-            <div><div className="inf-grande" style={tamGrande(entero.format(d.actual.tonelaje))}>{entero.format(d.actual.tonelaje)}<small>KG</small></div><span className="inf-mono">LEVANTADOS EN TOTAL</span>
+            <div><div className="inf-grande" style={tamGrande(entero.format(un.n(d.actual.tonelaje)))}>{entero.format(un.n(d.actual.tonelaje))}<small>{un.et}</small></div><span className="inf-mono">LEVANTADOS EN TOTAL</span>
               {d.actual.tonelaje >= COCHE_KG ? <div className="inf-equiv">Como levantar {entero.format(Math.round(d.actual.tonelaje / COCHE_KG))} {Math.round(d.actual.tonelaje / COCHE_KG) === 1 ? 'coche mediano' : 'coches medianos'}.</div> : null}</div>
             <div><div className="inf-grande" style={tamGrande(entero.format(d.actual.series))}>{entero.format(d.actual.series)}<small>SERIES</small></div><span className="inf-mono">REALIZADAS · {entero.format(d.actual.reps)} REPETICIONES</span></div>
             <div><div className="inf-grande">{entero.format(Math.round(d.actual.segundos / 3600))}<small>HORAS</small></div><span className="inf-mono">ENTRENANDO · EN {d.actual.entrenos} ENTRENOS</span></div>
@@ -290,11 +291,11 @@ export function InformePage() {
                 <h2>Peso corporal</h2>
                 <div className="inf-peso">
                   <div>
-                    <Celda valor={`${uno.format(d.pesosPeriodo.at(-1)!.valor)} kg`} etiqueta="AHORA"
-                      cambio={d.pesosPeriodo.length > 1 ? `${signo(d.pesosPeriodo.at(-1)!.valor - d.pesosPeriodo[0].valor)} kg` : null} neutro borde />
-                    {d.pesosPeriodo.length > 1 ? <Celda valor={`${uno.format(d.pesosPeriodo[0].valor)} kg`} etiqueta={f(d.pesosPeriodo[0].fecha, fechaCorta)} /> : null}
+                    <Celda valor={`${uno.format(un.n(d.pesosPeriodo.at(-1)!.valor))} ${un.min}`} etiqueta="AHORA"
+                      cambio={d.pesosPeriodo.length > 1 ? `${signo(un.n(d.pesosPeriodo.at(-1)!.valor - d.pesosPeriodo[0].valor))} ${un.min}` : null} neutro borde />
+                    {d.pesosPeriodo.length > 1 ? <Celda valor={`${uno.format(un.n(d.pesosPeriodo[0].valor))} ${un.min}`} etiqueta={f(d.pesosPeriodo[0].fecha, fechaCorta)} /> : null}
                   </div>
-                  {d.pesosPeriodo.length > 1 ? <GraficaPeso puntos={d.pesosPeriodo} /> : null}
+                  {d.pesosPeriodo.length > 1 ? <GraficaPeso puntos={d.pesosPeriodo.map((p) => ({ ...p, valor: un.n(p.valor) }))} /> : null}
                 </div>
               </>
             ) : null}
@@ -317,7 +318,7 @@ export function InformePage() {
                       );
                     })}
                     {d.medidasInf.cambioPeso !== null ? (
-                      <tr><td>Peso corporal</td><td className="d">{uno.format(d.pesosPeriodo[0].valor)}</td><td className="d"><b>{uno.format(d.pesosPeriodo.at(-1)!.valor)}</b></td><td className="d">{signo(d.medidasInf.cambioPeso)} kg</td></tr>
+                      <tr><td>Peso corporal</td><td className="d">{uno.format(un.n(d.pesosPeriodo[0].valor))}</td><td className="d"><b>{uno.format(un.n(d.pesosPeriodo.at(-1)!.valor))}</b></td><td className="d">{signo(un.n(d.medidasInf.cambioPeso ?? 0))} {un.min}</td></tr>
                     ) : null}
                   </tbody>
                 </table>
@@ -325,7 +326,7 @@ export function InformePage() {
                   <>
                     <DobleLinea a={{ nombre: 'Peso', color: '#0b3cb4', puntos: d.pesosPeriodo }} b={{ nombre: 'Cintura', color: '#0a0a0b', puntos: d.medidasInf.cintura.puntos }} />
                     <p className="inf-nota">
-                      {[d.medidasInf.cambioPeso !== null ? `Peso ${signo(d.medidasInf.cambioPeso)} kg` : null, ...d.medidasInf.filas.map((m) => `${m.nombre.toLowerCase()} ${signo(m.puntos.at(-1)!.valor - m.puntos[0].valor)} ${m.unidad}`)].filter(Boolean).join(' · ')}.
+                      {[d.medidasInf.cambioPeso !== null ? `Peso ${signo(un.n(d.medidasInf.cambioPeso))} ${un.min}` : null, ...d.medidasInf.filas.map((m) => `${m.nombre.toLowerCase()} ${signo(m.puntos.at(-1)!.valor - m.puntos[0].valor)} ${m.unidad}`)].filter(Boolean).join(' · ')}.
                       {d.medidasInf.pista ? ` ${d.medidasInf.pista}` : ''} Cada línea tiene su propia escala.
                     </p>
                   </>

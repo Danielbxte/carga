@@ -1,14 +1,35 @@
+import { Link } from 'react-router';
+import { VERSION_ACTUAL } from '../novedades/versiones.ts';
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Cabecera, Dialogo, FilaMenu, Interruptor, Selector, Titulo } from '../../ui/index.ts';
 import { formatoReloj } from '../../ui/Descanso.tsx';
-import { cambiarPerfil, db, salir, sincronizar, supabaseConfigurado, useEjerciciosFilas, useObjetivosPersonalizados, usePerfil, useRutinas, useSesion } from '../../datos/index.ts';
+import { activarAvisos, desactivarAvisos, estadoAvisos, type EstadoAvisos, cambiarPerfil, db, salir, sincronizar, supabaseConfigurado, useEjerciciosFilas, useObjetivosPersonalizados, usePerfil, useRutinas, useSesion } from '../../datos/index.ts';
 import { useEstadoSync } from '../../app/useEstadoSync.ts';
 import { exportarCSV, hacerCopia, restaurarCopia } from './acciones.ts';
 
 const corta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 
 /** Fila con varias opciones excluyentes (botones). */
+/** Aviso al acabar el descanso: se activa en cada móvil (pide permiso al tocar). */
+function FilaAvisos() {
+  const [estado, setEstado] = useState<EstadoAvisos>(estadoAvisos);
+  const [error, setError] = useState<string | null>(null);
+  const detalle = estado === 'instalar' ? 'AÑADE CARGA A LA PANTALLA DE INICIO PARA USARLO'
+    : estado === 'denegados' ? 'BLOQUEADO · ACTÍVALO EN AJUSTES DEL IPHONE › NOTIFICACIONES › CARGA'
+    : estado === 'no-soportado' ? 'ESTE NAVEGADOR NO LO PERMITE'
+    : error ?? 'CON EL MÓVIL BLOQUEADO · EN ESTE MÓVIL';
+  const cambiar = async (v: boolean) => {
+    setError(null);
+    try { if (v) setEstado(await activarAvisos()); else { await desactivarAvisos(); setEstado('apagados'); } }
+    catch (e) { setError((e instanceof Error ? e.message : 'No se pudo activar.').toUpperCase()); }
+  };
+  return (
+    <FilaMenu texto="Aviso al acabar el descanso" detalle={detalle}
+      control={estado === 'activos' || estado === 'apagados' ? <Interruptor etiqueta="Aviso al acabar el descanso" activo={estado === 'activos'} alCambiar={(v) => void cambiar(v)} /> : undefined} />
+  );
+}
+
 function Opciones<T extends string | number>({ texto, valor, opciones, alCambiar }: { texto: string; valor: T; opciones: { valor: T; texto: string }[]; alCambiar: (v: T) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 0', borderBottom: '1px solid var(--hairline)' }}>
@@ -50,7 +71,7 @@ export function MasPage() {
 
   return (
     <>
-      <Cabecera izquierda="//// MÁS" derecha="CARGA 1.0"><Titulo>Más</Titulo></Cabecera>
+      <Cabecera izquierda="//// MÁS" derecha={<Link to="/mas/novedades" className="c-label cabecera__enlace">CARGA v{VERSION_ACTUAL}</Link>}><Titulo>Más</Titulo></Cabecera>
       <div className="pantalla__contenido pantalla__contenido--secciones">
         <span className="c-label">ENTRENAMIENTO</span>
         <div>
@@ -67,6 +88,8 @@ export function MasPage() {
             control={<Interruptor etiqueta="Mostrar rutinas predefinidas" activo={perfil.mostrar_predefinidas !== false} alCambiar={(v) => cambiar({ mostrar_predefinidas: v })} />} />
           <FilaMenu texto="Entrenamientos por semana" detalle={`OBJETIVO · LA RACHA PIDE ${Math.max(1, perfil.objetivo_semanal - 2)}`}
             control={<Selector etiqueta="entrenamientos por semana" valor={perfil.objetivo_semanal} min={1} max={7} alCambiar={(v) => cambiar({ objetivo_semanal: v })} />} />
+          <Opciones texto="Unidad de peso" valor={perfil.unidad === 'lb' ? 'lb' : 'kg'} alCambiar={(v) => cambiar({ unidad: v })}
+            opciones={[{ valor: 'kg', texto: 'KILOS' }, { valor: 'lb', texto: 'LIBRAS' }]} />
         </div>
 
         <span className="c-label">OBJETIVO DE CADA SERIE</span>
@@ -93,10 +116,11 @@ export function MasPage() {
           </div>
         </div>
 
-        <span className="c-label">PANTALLA</span>
+        <span className="c-label">PANTALLA Y AVISOS</span>
         <div>
           <FilaMenu texto="Pantalla encendida" detalle="DURANTE EL ENTRENAMIENTO"
             control={<Interruptor etiqueta="Pantalla encendida" activo={perfil.pantalla_encendida} alCambiar={(v) => cambiar({ pantalla_encendida: v })} />} />
+          {supabaseConfigurado ? <FilaAvisos /> : null}
         </div>
 
         <span className="c-label">DATOS</span>

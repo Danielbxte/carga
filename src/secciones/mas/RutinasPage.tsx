@@ -22,7 +22,10 @@ export function RutinasPage() {
   return (
     <div className="pantalla">
       <Cabecera izquierda="MÁS" volverA="/mas"
-        derecha={<button type="button" className="c-label" onClick={() => void nueva()} style={{ background: 'none', border: 0, padding: '12px 0', color: 'var(--ground)', cursor: 'pointer' }}>+ NUEVA</button>}>
+        derecha={<span style={{ display: 'flex', gap: 18 }}>
+          <button type="button" className="c-label" onClick={() => navegar('/mas/importar')} style={{ background: 'none', border: 0, padding: '12px 0', color: 'var(--ground)', cursor: 'pointer' }}>IMPORTAR</button>
+          <button type="button" className="c-label" onClick={() => void nueva()} style={{ background: 'none', border: 0, padding: '12px 0', color: 'var(--ground)', cursor: 'pointer' }}>+ NUEVA</button>
+        </span>}>
         <Titulo>Rutinas</Titulo>
       </Cabecera>
       <div className="pantalla__contenido">
