@@ -154,3 +154,104 @@
 
 .c-field.c-field--mal{border-color:var(--drop);color:var(--drop)}
 .c-delta.c-mal{color:var(--drop)}
+
+/* Ejercicios con peso corporal: lo que se suma al lastre, bajo la cabecera de las series */
+.peso-corporal { display: grid; grid-template-columns: 52px minmax(0,1fr) minmax(0,1fr) 62px 28px; column-gap: 6px; margin-top: -6px; min-height: 24px; }
+.peso-corporal > * { grid-column: 2 / 4; justify-self: start; white-space: nowrap; }
+.peso-corporal > .peso-corporal__form { grid-column: 1 / -1; justify-self: stretch; }
+.peso-corporal__form { display: grid; grid-template-columns: 88px auto minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; }
+.peso-corporal__form .c-field { text-align: center; }
+.peso-corporal__enlace { background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--ink); letter-spacing: 0.12em; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Resumen al terminar */
+.resumen__cifras{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px}
+.resumen__cifra{display:flex;flex-direction:column;min-width:0}
+.resumen__cifra b{display:block;font-family:var(--font-condensed);font-weight:800;font-stretch:75%;font-size:30px;line-height:1;color:var(--ink)}
+.resumen__cifra .c-label{font-size:10px;margin-top:4px;white-space:nowrap}
+.resumen__cifra i{font-style:normal;font-family:var(--font-mono);font-size:11px;margin-top:6px;white-space:nowrap}
+.resumen__frente{display:block;font-size:10.5px;color:rgba(233,238,253,.62)!important}
+.resumen__baja{color:var(--muted)}.resumen__igual{color:var(--ghost,#566079)}
+.resumen__medio{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:start}
+.resumen__cuerpos{display:flex;flex-direction:column;gap:8px;align-items:center}
+.resumen__cuerpos .c-map--uno{display:flex;justify-content:center}
+.resumen__cuerpos .c-label{font-size:10px}
+.resumen__leyenda{display:flex;flex-direction:column;gap:5px;font-size:9.5px!important}
+.resumen__leyenda i{display:inline-block;width:8px;height:8px;margin-right:5px;vertical-align:-1px}
+.resumen__lista{display:flex;flex-direction:column;min-width:0}
+.resumen__ej{border-bottom:1px solid var(--hairline)}
+.resumen__fila{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px;width:100%;min-height:40px;padding:9px 0;background:none;border:0;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.resumen__nombre{font:500 14.5px/1.2 var(--font-display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resumen__series{font-family:var(--font-mono);font-size:11px;color:var(--text);white-space:nowrap}
+.resumen__flecha{font-style:normal;display:inline-block;min-width:14px;text-align:right;margin-left:6px}
+.resumen__flecha--nuevo{font-size:9px;letter-spacing:.06em;color:var(--accent-light)}
+.resumen__record{display:inline-block;margin-left:6px;padding:1px 4px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.08em;background:var(--accent-light);color:var(--ground);vertical-align:2px}
+.resumen__detalle{display:flex;flex-direction:column;gap:4px;padding:0 0 10px;animation:c-sheet-in var(--dur-enter) var(--ease-ios) both}
+.resumen__serie{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:baseline;gap:8px;font:500 14px var(--font-display);color:var(--ink)}
+
+/* Novedades */
+.nov__capa{align-items:flex-end;justify-content:stretch}
+.nov__hoja{width:100%;max-height:92%;overflow-y:auto;background:var(--ground);border-top:1px solid var(--line-strong);padding:14px 20px calc(env(safe-area-inset-bottom) + 24px);animation:c-sheet-in var(--dur-enter) var(--ease-ios) both;overscroll-behavior:contain}
+.nov__asa{width:36px;height:4px;background:var(--line-strong);margin:0 auto 18px}
+.nov__titulo{margin:6px 0 2px;font-family:var(--font-condensed);font-weight:800;font-stretch:75%;font-size:76px;line-height:.85;letter-spacing:-.02em;color:var(--ink)}
+.nov__titulo--peq{font-size:52px}
+.nov__lema{font:500 19px/1.25 var(--font-display);color:var(--ink);margin:10px 0 0;letter-spacing:-.01em}
+.nov__bloque{margin-top:26px}
+.nov__bloque-eti{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--hairline)}
+.nov__bloque-eti i{width:8px;height:8px;display:inline-block}
+.nov__fila{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.nov__ico{width:36px;height:36px;background:var(--panel);border:1px solid var(--hairline);display:flex;align-items:center;justify-content:center}
+.nov__ico svg{width:20px;height:20px;stroke:var(--accent-light);fill:none;stroke-width:1.7;stroke-linecap:square}
+.nov__t{font:500 16.5px/1.25 var(--font-display);color:var(--ink)}
+.nov__d{font:400 13.5px/1.4 var(--font-display);color:var(--muted);margin-top:2px}
+.nov__mini{margin-top:10px;background:var(--panel);border:1px solid var(--hairline);padding:10px}
+.nov__img{display:block;margin-top:10px;width:120px;height:auto;border:1px solid var(--hairline)}
+.nov__tramos{width:100%;border-collapse:collapse;font:400 11.5px var(--font-mono);color:var(--ink)}
+.nov__tramos th{font-weight:400;color:var(--ghost,#566079);text-align:left;padding:0 0 6px;letter-spacing:.06em}
+.nov__tramos td{padding:5px 0;border-top:1px solid var(--hairline)}
+.nov__tramos td:first-child{color:var(--muted)}
+.nov__cifras{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between}
+.nov__cifras b,.nov__lastre b{display:block;font-family:var(--font-condensed);font-weight:800;font-stretch:75%;font-size:22px;line-height:1;color:var(--ink)}
+.nov__cifras span,.nov__lastre span{display:block;font:400 8.5px var(--font-mono);letter-spacing:.06em;color:var(--muted)}
+.nov__cifras i{display:block;font:400 9.5px var(--font-mono);font-style:normal;margin-top:3px}
+.nov__lastre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nov__lastre b{font-family:var(--font-display);font-stretch:normal;font-weight:500;font-size:17px;height:36px;margin-top:4px;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center}
+.nov__lastre i{display:block;font:400 9.5px var(--font-mono);font-style:normal;color:var(--accent-light);margin-top:4px;text-align:center;white-space:nowrap}
+.nov__boton{width:100%;margin-top:26px}
+.nov__todas{display:block;width:100%;background:none;border:0;margin-top:12px;padding:12px 0;text-align:center;cursor:pointer}
+.nov__version{padding-bottom:28px;border-bottom:1px solid var(--line-strong);margin-bottom:8px}
+
+/* Rutinas compartidas */
+.compartida__codigo{display:flex;flex-direction:column;gap:8px}
+.compartida__codigo .c-field{letter-spacing:.12em;font-size:24px}
+.compartida__panel{display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--panel);border:1px solid var(--hairline)}
+.compartida__grande{font-family:var(--font-condensed);font-weight:800;font-stretch:75%;font-size:56px;line-height:1;letter-spacing:.02em;color:var(--ink)}
+.compartida__texto,.compartida__pasos p{margin:0;font:400 15px/1.4 var(--font-display);color:var(--text)}
+.compartida__pasos{display:flex;flex-direction:column;gap:10px}
+
+/* Buscador: fila «Cardio (tipo)» */
+.elegir__fila{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:56px;padding:0 10px;border:0;border-bottom:1px solid var(--hairline);text-align:left;cursor:pointer;background:transparent;color:var(--ink);transition:background-color 160ms var(--ease-ios)}
+.elegir__fila[data-elegido]{background:var(--accent);color:var(--on-accent)}
+.elegir__fila[data-elegido] .c-label{color:var(--ground)}
+.elegir__num{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);color:var(--muted);font:500 15px var(--font-display)}
+.elegir__fila[data-elegido] .elegir__num{border:0;background:var(--ground);color:var(--accent-light)}
+.elegir__nombre{font:500 17px var(--font-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.elegir__nombre small{font-size:13px;color:var(--muted);font-weight:400}
+.elegir__fila[data-elegido] .elegir__nombre small{color:var(--on-accent);opacity:.75}
+
+/* Cardio en el entreno */
+.cardio{display:flex;flex-direction:column;gap:10px}
+.cardio__tipos{display:flex;flex-wrap:wrap;gap:6px}
+.cardio__tipos .c-btn{min-height:34px;padding:0 10px;font-size:12px}
+.cardio__tabla{display:grid;gap:4px 8px;align-items:start}
+.cardio__tabla>.c-label{text-align:center}
+.cardio__celda{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cardio__celda .c-field{padding:0 4px}
+.cardio__celda .c-delta{text-align:center;color:var(--drop)}
+.cardio__quitar{background:none;border:0;min-height:var(--field);font-size:18px;color:var(--muted);cursor:pointer;padding:0}
+.cardio__tabla>.cardio__auto{margin-top:-4px;text-align:left}
+.cardio__total{border-top:1px solid var(--hairline);padding-top:8px}
+.cardio__esfuerzo{border:0;padding:0;margin:0}
+.cardio__esfuerzo legend{padding-bottom:8px}
+.cardio__esfuerzo>div{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.cardio__esfuerzo .c-btn{min-height:40px;padding:0;font-size:15px}
+.cardio__crear{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--hairline)}
