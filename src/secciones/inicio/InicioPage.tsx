@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Cabecera, FilaMusculo, MapaCuerpo, intensidadDeEstados } from '../../ui/index.ts';
+import { Cabecera, FilaMusculo, MapaCuerpo, intensidadDeEstados, recordar } from '../../ui/index.ts';
 import {
   bloquesDe7Dias, estadoObjetivo, formatearDuracion, hoyLocal, lunesDe, objetivoDe, racha, sumarDias,
   volumenPorMusculo, type EstadoObjetivo,
@@ -85,6 +85,14 @@ export function InicioPage() {
     ? `ÚLTIMO · ${ultimo.nombre.toUpperCase()} · ${corta.format(new Date(ultimo.fecha + 'T12:00')).toUpperCase()}${duracionUltimo !== null ? ` · ${formatearDuracion(duracionUltimo)}` : ''}`
     : 'AÚN NO HAS ENTRENADO';
 
+  /** Abre el calendario en el mes de ese día y con ese día elegido. */
+  const verEnCalendario = (dia: string) => {
+    recordar('calendario.año', Number(dia.slice(0, 4)));
+    recordar('calendario.mes', Number(dia.slice(5, 7)) - 1);
+    recordar('calendario.elegido', dia);
+    navegar('/calendario');
+  };
+
   return (
     <>
       <Cabecera izquierda="//// CARGA" derecha={semanaISO(new Date())}>
@@ -101,7 +109,8 @@ export function InicioPage() {
             {diasSemana.map((d, i) => {
               const t = tipoDia.get(d);
               return (
-                <span key={d} style={{
+                <span key={d} role="link" aria-label={`Ver el ${d} en el calendario`}
+                  onClick={(e) => { e.stopPropagation(); verEnCalendario(d); }} style={{
                   height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   background: t === 'completo' ? 'var(--ink)' : t === 'parcial' ? 'var(--haze)' : 'rgba(10, 10, 11, 0.38)',
                   outline: d === hoy ? '2px solid var(--ink)' : 'none', outlineOffset: t ? 2 : -2,

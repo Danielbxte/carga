@@ -6,6 +6,8 @@ import { ultimaVez } from '../../dominio/index.ts';
 import { guardar, useBorrador, useEjerciciosFilas, useEntrenos, usePerfil, useRutina, type EjercicioFila, type RutinaEjercicio } from '../../datos/index.ts';
 import { iniciarEntreno } from '../entreno/acciones.ts';
 import { ElegirEjercicio } from '../entreno/ElegirEjercicio.tsx';
+import { CompartirRutina } from '../compartir/CompartirRutina.tsx';
+import { supabaseConfigurado } from '../../datos/index.ts';
 import { añadirALaRutina, borrarRutina, cambiarRutina, cambiarSeries, descartarRecuperables, ejerciciosRecuperables, ordenarLineas, quitarDeLaRutina, recuperarEjercicios, type LineaEntreno } from './acciones.ts';
 
 /**
@@ -134,6 +136,7 @@ export function RutinaPage() {
           }}
         />
         <Boton onClick={() => setElegir(true)}>Añadir ejercicios</Boton>
+        {supabaseConfigurado && lineas.length ? <CompartirRutina rutinaId={rutina.id} nombre={rutina.nombre} /> : null}
       </div>
 
       <nav style={{ marginTop: 'auto', display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 8, padding: '10px 20px calc(env(safe-area-inset-bottom) + 12px)', borderTop: '1px solid var(--hairline)' }}>

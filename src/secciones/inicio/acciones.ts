@@ -71,6 +71,8 @@ export async function lineasDeEntreno(entrenoId: string): Promise<LineaEntreno[]
     const b = JSON.parse(copia.valor) as Borrador;
     if (b.id === entrenoId) {
       return b.ejercicios.map((e) => {
+        // El cardio cuenta como una «serie»: hecho si tiene algún tramo con duración
+        if (e.cardio) return { ejercicio_id: e.ejercicio_id, total: 1, hechas: e.cardio.tramos.some((t) => /^\d+$/.test(t.min) && Number(t.min) >= 1) ? 1 : 0 };
         const normales = e.series.filter((x) => !x.drop);
         return { ejercicio_id: e.ejercicio_id, total: normales.length, hechas: normales.filter((x) => x.hecha && esNumero(x.kg) && esNumero(x.reps)).length };
       });
@@ -78,8 +80,9 @@ export async function lineasDeEntreno(entrenoId: string): Promise<LineaEntreno[]
   }
   const ejercicios = (await db.entreno_ejercicios.where('entreno_id').equals(entrenoId).toArray()).filter(vivo).sort((a, b) => a.orden - b.orden);
   const series = (await db.series.where('entreno_ejercicio_id').anyOf(ejercicios.map((e) => e.id)).toArray()).filter((x) => vivo(x) && !x.serie_padre_id);
+  const tramos = (await db.tramos_cardio.where('entreno_ejercicio_id').anyOf(ejercicios.map((e) => e.id)).toArray()).filter(vivo);
   return ejercicios.map((e) => {
-    const n = series.filter((x) => x.entreno_ejercicio_id === e.id).length;
+    const n = series.filter((x) => x.entreno_ejercicio_id === e.id).length || (tramos.some((t) => t.entreno_ejercicio_id === e.id) ? 1 : 0);
     return { ejercicio_id: e.ejercicio_id, hechas: n, total: n };
   });
 }
