@@ -71,3 +71,12 @@ export async function cancelarAviso(): Promise<void> {
   if (!user_id) return;
   await supabase.from('avisos_descanso').delete().eq('user_id', user_id);
 }
+
+/** Quita de la pantalla del iPhone las notificaciones de Carga que queden (al volver a la app). */
+export async function limpiarNotificaciones(): Promise<void> {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    (await reg?.getNotifications())?.forEach((n) => n.close());
+  } catch { /* sin permiso o sin service worker: nada que quitar */ }
+}

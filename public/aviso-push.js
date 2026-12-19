@@ -6,6 +6,8 @@ self.addEventListener('push', (evento) => {
   evento.waitUntil((async () => {
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (ventanas.some((v) => v.visibilityState === 'visible')) return;
+    // Que no se acumulen: el aviso nuevo sustituye a los anteriores
+    (await self.registration.getNotifications()).forEach((n) => n.close());
     await self.registration.showNotification(datos.titulo || 'Carga', {
       body: datos.texto || '',
       tag: datos.etiqueta || 'carga',
@@ -20,6 +22,8 @@ self.addEventListener('push', (evento) => {
 self.addEventListener('notificationclick', (evento) => {
   evento.notification.close();
   evento.waitUntil((async () => {
+    // Al tocar una se quitan todas las de Carga
+    (await self.registration.getNotifications()).forEach((n) => n.close());
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const v of ventanas) { if ('focus' in v) { await v.focus(); return; } }
     await self.clients.openWindow((evento.notification.data && evento.notification.data.url) || './');

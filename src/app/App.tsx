@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
-import { arrancarSincronizacion, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
+import { arrancarSincronizacion, limpiarNotificaciones, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
 import { ConPestanas } from './ConPestanas.tsx';
 import { Detalle } from './Detalle.tsx';
 import { AccesoPage } from '../secciones/acceso/AccesoPage.tsx';
@@ -27,6 +27,13 @@ export function App() {
   const sesion = useSesion();
   const [verAcceso, setVerAcceso] = useState(veAccesoDirecto);
   const [novedades, setNovedades] = useState(hayNovedadesSinVer);
+  // Al volver a la app se quitan las notificaciones del descanso que se hayan quedado en la pantalla
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === 'visible') void limpiarNotificaciones(); };
+    alVolver();
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+  }, []);
   // Los enlaces de rutina compartida (#/r/CÓDIGO) se ven aparte, con o sin cuenta
   const [compartida, setCompartida] = useState(() => location.hash.startsWith('#/r/'));
   useEffect(() => {

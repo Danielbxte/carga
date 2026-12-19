@@ -25,6 +25,18 @@ export interface Version {
 
 export const VERSIONES: Version[] = [
   {
+    version: '1.2',
+    fecha: 'Diciembre 2026',
+    lema: 'Notificaciones que no se acumulan y una pantalla de entreno más clara.',
+    nuevo: [],
+    mejorado: [
+      { icono: 'campana', titulo: 'Notificaciones sin acumularse', texto: 'Cada aviso de descanso sustituye al anterior, y al tocar uno o volver a la app se quitan todos.' },
+      { icono: 'peso', titulo: 'Peso corporal en la cabecera', texto: 'En dominadas y fondos sale junto a «Lastre», sin ocupar una línea aparte.' },
+      { icono: 'grafica', titulo: 'Aviso de progreso', texto: 'Ahora dice cuántas sesiones llevas sin mejora.' },
+    ],
+    arreglado: [],
+  },
+  {
     version: '1.1.1',
     fecha: 'Diciembre 2026',
     lema: 'Arreglos pequeños en la pantalla del entreno.',

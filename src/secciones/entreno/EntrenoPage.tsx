@@ -93,14 +93,20 @@ export function EntrenoPage() {
           </div>
 
           {actual.cardio ? <CardioPanel cardio={actual.cardio} alCambiar={e.cambiarCardio} /> : (<>
-          {actual.estancado ? <Aviso tipo="error" texto={`ESTANCADO · ${perfil.estanc_sesiones} SESIONES SIN MEJORAR ${perfil.estanc_metrica === 'carga' ? 'LA CARGA MÁXIMA' : perfil.estanc_metrica === 'tonelaje' ? 'EL VOLUMEN DE CARGA' : 'EL 1RM ESTIMADO'}`} /> : null}
+          {actual.estancado ? <Aviso tipo="error" texto={`${perfil.estanc_sesiones} SESIONES SIN MEJORA`} /> : null}
 
-          <div className="c-setrow">
-            <span /><span className="c-label" style={{ textAlign: 'center' }}>{ficha.peso_corporal ? 'LASTRE' : u === 'lb' ? 'PESO LB' : 'PESO'}</span><span className="c-label" style={{ textAlign: 'center' }}>REP.</span><span className="c-label" style={{ textAlign: 'center' }}>RIR</span><span />
+          <div className="c-setrow" style={{ alignItems: 'center' }}>
+            <span />{ficha.peso_corporal ? (
+              <span className="c-label cabecera-lastre">LASTRE{' '}
+                {e.pesoCorporal !== null
+                  ? <b>+{pesoEn(e.pesoCorporal, u, 1)}{'\u00a0'}{etiquetaUnidad(u)}</b>
+                  : <button type="button" onClick={() => setEscribirPc('')} aria-label="Añadir tu peso corporal">+{'\u00a0'}PESO</button>}
+              </span>
+            ) : <span className="c-label" style={{ textAlign: 'center' }}>{u === 'lb' ? 'PESO LB' : 'PESO'}</span>}<span className="c-label" style={{ textAlign: 'center' }}>REP.</span><span className="c-label" style={{ textAlign: 'center' }}>RIR</span><span />
           </div>
-          {ficha.peso_corporal ? (
+          {ficha.peso_corporal && escribirPc !== null ? (
             <div className="peso-corporal">
-              {escribirPc !== null ? (
+              {(
                 <form className="peso-corporal__form" onSubmit={(ev) => { ev.preventDefault(); guardarPc(); }}>
                   <input className={`c-field${escribirPc && !pcValido ? ' c-field--mal' : ''}`} inputMode="decimal" autoFocus placeholder={u === 'lb' ? '170' : '78,4'} aria-label={`Tu peso corporal en ${etiquetaUnidad(u).toLowerCase()}`}
                     value={escribirPc} onChange={(ev) => { const v = ev.target.value.replace('.', ','); if (/^\d{0,3}(,\d?)?$/.test(v)) setEscribirPc(v); }} />
@@ -108,10 +114,6 @@ export function EntrenoPage() {
                   <Boton type="submit" disabled={!escribirPc || !pcValido}>Guardar</Boton>
                   <button type="button" className="c-label peso-corporal__enlace" onClick={() => setEscribirPc(null)}>CANCELAR</button>
                 </form>
-              ) : e.pesoCorporal !== null ? (
-                <span className="c-label">+{pesoEn(e.pesoCorporal, u, 1)}{'\u00a0'}{etiquetaUnidad(u)} CORPORAL</span>
-              ) : (
-                <button type="button" className="c-label peso-corporal__enlace" onClick={() => setEscribirPc('')}>+ AÑADIR PESO CORPORAL</button>
               )}
             </div>
           ) : null}
