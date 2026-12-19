@@ -72,6 +72,8 @@ export function EntrenoPage() {
         <Descanso segundos={e.descanso.restante} terminado={e.descanso.terminado} alRestar={e.restarDescanso} alSumar={e.sumarDescanso} alSaltar={e.saltarDescanso} />
       </div>
 
+      {/* Lo que se desliza: la tira de ejercicios y el ejercicio con sus series (cabecera y pie quedan fijos) */}
+      <div className="entreno__centro">
       <TiraOrdenable alMover={e.moverEjercicio}>
         {b.ejercicios.map((x, i) => (
           <FichaEjercicio key={`${x.ejercicio_id}-${i}`} orden={i} numero={i + 1} siglas={e.vista[i]?.ficha?.siglas ?? '—'} activa={i === e.activo} hecha={e.vista[i]?.hecho ?? false} alPulsar={() => e.irA(i)} />
@@ -82,7 +84,7 @@ export function EntrenoPage() {
       </TiraOrdenable>
 
       {actual && ficha ? (
-        <div className="pantalla__contenido entreno__centro" style={{ padding: '12px 12px 16px', gap: 12 }}>
+        <div className="pantalla__contenido" style={{ padding: '12px 12px 16px', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '56px minmax(0, 1fr) 44px', gap: 12, alignItems: 'center' }}>
             <span style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel)', fontSize: 24, fontWeight: 500, color: 'var(--ink)' }}>{String(e.activo + 1).padStart(2, '0')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -129,11 +131,13 @@ export function EntrenoPage() {
           ) : null}
         </div>
       ) : (
-        <div className="pantalla__contenido entreno__centro">
+        <div className="pantalla__contenido">
           <span className="c-empty__text">Este entrenamiento aún no tiene ejercicios.</span>
           <Boton onClick={() => setElegir('añadir')}>Añadir ejercicio</Boton>
         </div>
       )}
+
+      </div>
 
       <nav style={{ marginTop: 'auto', flex: 'none', borderTop: '1px solid var(--hairline)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', alignItems: 'center', padding: '6px 12px calc(env(safe-area-inset-bottom) + 8px)' }}>
         <button type="button" disabled={e.activo === 0} onClick={() => e.irA(e.activo - 1)} className="c-label"

@@ -30,7 +30,7 @@ export const VERSIONES: Version[] = [
     lema: 'La pantalla del entreno deja fijos la cabecera y el pie.',
     nuevo: [],
     mejorado: [
-      { icono: 'lineas', titulo: 'Cabecera y pie fijos al entrenar', texto: 'El descanso, los ejercicios y «anterior / siguiente» no se mueven; solo se desliza la zona de las series.' },
+      { icono: 'lineas', titulo: 'Cabecera y pie fijos al entrenar', texto: 'La barra con el reloj, el descanso y «anterior / siguiente» no se mueven; se desliza la tira de ejercicios con las series.' },
     ],
     arreglado: [],
   },
