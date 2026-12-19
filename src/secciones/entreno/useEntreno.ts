@@ -88,7 +88,20 @@ export function useEntreno() {
   }, [descansoTerminado, finDescanso]);
   // Aviso con el móvil bloqueado: se apunta en el servidor cuándo acaba el descanso (agrupando los ±15 s seguidos)
   const avisoProgramado = useRef(false);
-  const nombreActivo = borrador ? fichaPorId.get(borrador.ejercicios[idx(borrador)]?.ejercicio_id ?? '')?.nombre ?? null : null;
+  // El aviso nombra el ejercicio que toca, no el que estés mirando: el que tenga series a medias o, si no hay,
+  // el primero sin ninguna serie hecha. Con todo hecho, pregunta si has terminado (marca __fin__).
+  const nombreActivo = (() => {
+    if (!borrador) return null;
+    const hechoCardio = (e: Borrador['ejercicios'][number]) => !!e.cardio && tramosValidos(e.cardio).length > 0;
+    const estado = borrador.ejercicios.map((e) => {
+      if (e.cardio) return hechoCardio(e) ? 'hecho' : 'nada';
+      const hechas = e.series.filter((s) => s.hecha).length;
+      return hechas === 0 ? 'nada' : hechas < e.series.length ? 'medias' : 'hecho';
+    });
+    const i = estado.indexOf('medias') >= 0 ? estado.indexOf('medias') : estado.indexOf('nada');
+    if (i < 0) return '__fin__';
+    return fichaPorId.get(borrador.ejercicios[i].ejercicio_id)?.nombre ?? null;
+  })();
   useEffect(() => {
     const t = setTimeout(() => {
       if (finDescanso && finDescanso > Date.now() + 3000) { avisoProgramado.current = true; void programarAviso(finDescanso, nombreActivo).catch(() => undefined); }

@@ -27,9 +27,13 @@ export const VERSIONES: Version[] = [
   {
     version: '1.2.2',
     fecha: 'Diciembre 2026',
-    lema: 'Arreglo del gesto de volver en el entreno.',
+    lema: 'Arreglos y retoques en la pantalla del entreno.',
     nuevo: [],
-    mejorado: [],
+    mejorado: [
+      { icono: 'campana', titulo: 'Aviso de descanso más listo', texto: 'Nombra el ejercicio que te toca (el que tienes a medias o el siguiente sin empezar), y si ya lo has hecho todo pregunta si has terminado.' },
+      { icono: 'lineas', titulo: 'Avisos más discretos', texto: '«Sin mejora» en rojo y «primera vez» en azul, en una línea bajo las reps y el RIR, sin recuadro.' },
+      { icono: 'lineas', titulo: 'Sin barras de desplazamiento', texto: 'Ya no aparecen las barras grises al deslizar la tira de ejercicios ni las series.' },
+    ],
     arreglado: [
       { icono: 'check', titulo: 'Deslizar para salir del entreno', texto: 'El gesto del iPhone para ir atrás o adelante ya no te lleva a Progreso u otra pestaña vieja: siempre vuelve a Inicio.' },
     ],

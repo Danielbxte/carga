@@ -119,7 +119,7 @@ export function TiraOrdenable({ children, alMover, hueco = 8 }: Props) {
   }, [hueco]);
 
   return (
-    <div ref={ref} style={{ display: 'flex', gap: hueco, padding: '6px 12px', overflowX: 'auto', position: 'relative', WebkitUserSelect: 'none', userSelect: 'none' }}>
+    <div ref={ref} className="tira-ejercicios" style={{ display: 'flex', gap: hueco, padding: '6px 12px', overflowX: 'auto', position: 'relative', WebkitUserSelect: 'none', userSelect: 'none' }}>
       {children}
     </div>
   );

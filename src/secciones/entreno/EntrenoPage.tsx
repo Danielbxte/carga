@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { Aviso, BarraSuperior, Boton, Descanso, Dialogo, FichaEjercicio, FilaSerie, HojaAcciones, TiraOrdenable } from '../../ui/index.ts';
+import { useRef, useState, useEffect } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { BarraSuperior, Boton, Descanso, Dialogo, FichaEjercicio, FilaSerie, HojaAcciones, TiraOrdenable } from '../../ui/index.ts';
 import { aKilos, etiquetaUnidad, formatearDuracion, leerNumero, pesoCorporalValido, pesoEn, LB_POR_KG } from '../../dominio/index.ts';
 import { guardarPeso } from '../progreso/acciones.ts';
 import { usePerfil } from '../../datos/index.ts';
@@ -33,6 +33,13 @@ export function EntrenoPage() {
   const [escribirPc, setEscribirPc] = useState<string | null>(null);
   const entrenos = useEntrenos();
   usePantallaEncendida(e.pantallaEncendida && !!e.borrador);
+  // Desde la notificación «¿Has terminado el entrenamiento?»: abre directamente la confirmación de terminar
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('terminar') !== '1' || !e.borrador) return;
+    setParams({}, { replace: true });
+    if (e.borrador.ejercicios.some((x) => x.series.some((s) => s.hecha) || (x.cardio?.tramos.some((t) => t.min) ?? false))) setConfirmar('terminar');
+  }, [params, e.borrador, setParams]);
 
   if (e.cargando) return <div className="pantalla" aria-busy="true" />;
   if (!e.borrador) return terminando.current ? <div className="pantalla" aria-busy="true" /> : <Navigate to="/" replace />;
@@ -89,13 +96,14 @@ export function EntrenoPage() {
             <span style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel)', fontSize: 24, fontWeight: 500, color: 'var(--ink)' }}>{String(e.activo + 1).padStart(2, '0')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <h2 className="subtitulo" style={{ fontSize: 30, lineHeight: 1 }}>{ficha.nombre}</h2>
-              <span className="c-label">{actual.cardio ? 'TRAMOS · DURACIÓN Y DATOS' : <>{ficha.reps_min}–{ficha.reps_max} REPS · RIR {ficha.rir_objetivo ?? perfil.rir_objetivo}{actual.anterior ? '' : ' · PRIMERA VEZ'}</>}</span>
+              <span className="c-label">{actual.cardio ? 'TRAMOS · DURACIÓN Y DATOS' : <>{ficha.reps_min}–{ficha.reps_max} REPS · RIR {ficha.rir_objetivo ?? perfil.rir_objetivo}</>}</span>
+              {!actual.cardio && !actual.anterior ? <span className="c-label aviso-ejercicio aviso-ejercicio--nuevo">PRIMERA VEZ</span>
+                : !actual.cardio && actual.estancado ? <span className="c-label aviso-ejercicio aviso-ejercicio--sin-mejora">{perfil.estanc_sesiones} SESIONES SIN MEJORA</span> : null}
             </div>
             <Boton variante="contorno" aria-label="Opciones del ejercicio" style={{ padding: 0, fontSize: 20, borderColor: 'var(--hairline)' }} onClick={() => setMenu({ tipo: 'ejercicio' })}>⋮</Boton>
           </div>
 
           {actual.cardio ? <CardioPanel cardio={actual.cardio} alCambiar={e.cambiarCardio} /> : (<>
-          {actual.estancado ? <Aviso tipo="error" texto={`${perfil.estanc_sesiones} SESIONES SIN MEJORA`} /> : null}
 
           <div className="c-setrow" style={{ alignItems: 'center' }}>
             <span />{ficha.peso_corporal ? (

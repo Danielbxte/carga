@@ -105,3 +105,6 @@ body:has(.marco) #raiz { height: 100%; position: relative; }
 .entreno-fijo > * { flex: none; }
 .entreno-fijo > .entreno__centro { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 html:has(.entreno-fijo), body:has(.entreno-fijo) { height: var(--alto-app, 100dvh); overflow: hidden; overscroll-behavior: none; }
+/* Sin barras grises de desplazamiento en el entreno (se sigue deslizando igual) */
+.entreno-fijo .entreno__centro, .tira-ejercicios { scrollbar-width: none; }
+.entreno-fijo .entreno__centro::-webkit-scrollbar, .tira-ejercicios::-webkit-scrollbar { display: none; width: 0; height: 0; }

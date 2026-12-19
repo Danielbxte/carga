@@ -46,6 +46,16 @@ export function App() {
   const [novedades, setNovedades] = useState(hayNovedadesSinVer);
   // Alto real de la pantalla para toda la app (la del entreno lo usa para dejar fijas cabecera y pie)
   useAltoPantalla();
+  // Al tocar una notificación con la app ya abierta, el service worker pide abrir una pantalla (p. ej. «Terminar»)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const oir = (ev: MessageEvent) => {
+      const d = ev.data as { tipo?: string; ruta?: string } | null;
+      if (d?.tipo === 'abrir' && typeof d.ruta === 'string' && d.ruta.startsWith('/entreno')) location.hash = `#${d.ruta}`;
+    };
+    navigator.serviceWorker.addEventListener('message', oir);
+    return () => navigator.serviceWorker.removeEventListener('message', oir);
+  }, []);
   // Al volver a la app se quitan las notificaciones del descanso que se hayan quedado en la pantalla
   useEffect(() => {
     const alVolver = () => { if (document.visibilityState === 'visible') void limpiarNotificaciones(); };

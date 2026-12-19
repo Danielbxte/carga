@@ -262,3 +262,8 @@
 .cabecera-lastre{text-align:center;line-height:1.35}
 .cabecera-lastre b{font-weight:400;color:var(--accent-light);white-space:nowrap;letter-spacing:.04em}
 .cabecera-lastre button{background:none;border:0;padding:4px 0;font:inherit;letter-spacing:inherit;color:var(--accent-light);white-space:nowrap;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* Aviso bajo «reps · RIR» del ejercicio: solo texto, en su propia línea */
+.aviso-ejercicio{display:block;margin-top:2px}
+.aviso-ejercicio--sin-mejora{color:var(--drop)!important}
+.aviso-ejercicio--nuevo{color:var(--accent-light)!important}
