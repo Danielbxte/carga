@@ -32,6 +32,7 @@ export const VERSIONES: Version[] = [
     mejorado: [
       { icono: 'campana', titulo: 'Aviso de descanso más listo', texto: 'Nombra el ejercicio que te toca (el que tienes a medias o el siguiente sin empezar), y si ya lo has hecho todo pregunta si has terminado.' },
       { icono: 'lineas', titulo: 'Avisos más discretos', texto: '«Sin mejora» en rojo y «primera vez» en azul, en una línea bajo las reps y el RIR, sin recuadro.' },
+      { icono: 'lineas', titulo: 'Contador de descanso centrado', texto: 'Queda en medio del hueco entre «descanso» y los botones.' },
       { icono: 'lineas', titulo: 'Sin barras de desplazamiento', texto: 'Ya no aparecen las barras grises al deslizar la tira de ejercicios ni las series.' },
     ],
     arreglado: [
