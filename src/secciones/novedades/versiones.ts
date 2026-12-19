@@ -25,6 +25,17 @@ export interface Version {
 
 export const VERSIONES: Version[] = [
   {
+    version: '1.1.1',
+    fecha: 'Diciembre 2026',
+    lema: 'Arreglos pequeños en la pantalla del entreno.',
+    nuevo: [],
+    mejorado: [],
+    arreglado: [
+      { icono: 'lineas', titulo: 'Sin hueco negro abajo', texto: 'La barra de anterior y siguiente queda pegada al borde, en el entreno y en las rutinas.' },
+      { icono: 'check', titulo: 'Descanso más legible', texto: 'La palabra «descanso» se lee y queda centrada con el contador.' },
+    ],
+  },
+  {
     version: '1.1',
     fecha: 'Diciembre 2026',
     lema: 'Llega el cardio, un resumen nuevo al terminar y puedes compartir tus entrenos.',
@@ -79,7 +90,9 @@ const CLAVE = 'carga.novedades-vistas';
 export function hayNovedadesSinVer(): boolean {
   try {
     const vista = localStorage.getItem(CLAVE);
-    return !vista || compararVersiones(VERSION_ACTUAL, vista) > 0;
+    // Los arreglos pequeños (1.1.1) no sacan la hoja: solo una versión nueva de verdad (1.2)
+    const menor = (v: string) => v.split('.').slice(0, 2).join('.');
+    return !vista || compararVersiones(menor(VERSION_ACTUAL), menor(vista)) > 0;
   } catch { return false; }
 }
 

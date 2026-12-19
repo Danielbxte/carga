@@ -16,6 +16,8 @@ input, textarea, select { font-size: 16px; } /* 16 px evita el zoom automático 
 
 /* Pantalla: columna completa con hueco para la barra de pestañas y los márgenes seguros */
 .pantalla { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+/* Pantallas con barra fija abajo (entreno, rutina): la barra ya deja el hueco del borde del iPhone, así que la pantalla no añade otro */
+.pantalla--pie { padding-bottom: 0; }
 .pantalla__contenido { padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
 
 /* Cabecera con el degradado de la marca */

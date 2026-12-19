@@ -60,7 +60,7 @@ export function EntrenoPage() {
   };
 
   return (
-    <div className="pantalla">
+    <div className="pantalla pantalla--pie">
       <div className="cabecera" style={{ padding: 'calc(env(safe-area-inset-top) + 8px) 12px 10px', gap: 8 }}>
         <BarraSuperior
           rutina={b.nombre.toUpperCase()}

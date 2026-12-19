@@ -15,8 +15,8 @@ export function formatoReloj(segundos: number): string {
 export function Descanso({ segundos, terminado, alRestar, alSumar, alSaltar }: Props) {
   return (
     <div className={`c-rest${terminado ? ' c-rest--done' : ''}`}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-        <span className="c-label" style={terminado ? { color: 'var(--ink)' } : undefined}>{terminado ? 'LISTO' : 'DESCANSO'}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span className="c-label c-rest__label">{terminado ? 'LISTO' : 'DESCANSO'}</span>
         <span className="c-rest__time" role="timer" aria-live="off">{formatoReloj(segundos)}</span>
       </div>
       <div style={{ display: 'flex', gap: 4 }}>

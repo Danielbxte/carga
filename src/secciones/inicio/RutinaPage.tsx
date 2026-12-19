@@ -64,7 +64,7 @@ export function RutinaPage() {
   };
 
   return (
-    <div className="pantalla">
+    <div className="pantalla pantalla--pie">
       <Cabecera izquierda="RUTINAS" volverA="/mas/rutinas" derecha="RUTINA">
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span className="c-label">NOMBRE DE LA RUTINA</span>
