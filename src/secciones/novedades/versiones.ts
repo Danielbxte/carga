@@ -25,6 +25,16 @@ export interface Version {
 
 export const VERSIONES: Version[] = [
   {
+    version: '1.2.2',
+    fecha: 'Diciembre 2026',
+    lema: 'Arreglo del gesto de volver en el entreno.',
+    nuevo: [],
+    mejorado: [],
+    arreglado: [
+      { icono: 'check', titulo: 'Deslizar para salir del entreno', texto: 'El gesto del iPhone para ir atrás o adelante ya no te lleva a Progreso u otra pestaña vieja: siempre vuelve a Inicio.' },
+    ],
+  },
+  {
     version: '1.2.1',
     fecha: 'Diciembre 2026',
     lema: 'La pantalla del entreno deja fijos la cabecera y el pie.',

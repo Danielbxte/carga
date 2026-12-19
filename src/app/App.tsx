@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { arrancarSincronizacion, limpiarNotificaciones, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
 import { ConPestanas, useAltoPantalla } from './ConPestanas.tsx';
 import { Detalle } from './Detalle.tsx';
@@ -23,6 +23,23 @@ import { RutinaCompartidaPage } from '../secciones/compartir/RutinaCompartidaPag
  * Rutas de la app. Se usa HashRouter (…/carga/#/progreso) porque GitHub Pages
  * no sabe servir rutas inventadas: así cualquier enlace abre la app.
  */
+/**
+ * Desde el entreno, el gesto de atrás/adelante del iPhone recorre el historial, que puede tener pestañas viejas
+ * (Progreso, Calendario…). Si se sale del entreno con ese gesto, siempre se va a Inicio.
+ */
+function SalidaDelEntreno() {
+  const { pathname } = useLocation();
+  const tipo = useNavigationType();
+  const navegar = useNavigate();
+  const anterior = useRef(pathname);
+  useEffect(() => {
+    const venia = anterior.current;
+    anterior.current = pathname;
+    if (tipo === 'POP' && venia === '/entreno' && pathname !== '/' && !pathname.startsWith('/entreno')) navegar('/', { replace: true });
+  }, [pathname, tipo, navegar]);
+  return null;
+}
+
 export function App() {
   const sesion = useSesion();
   const [verAcceso, setVerAcceso] = useState(veAccesoDirecto);
@@ -70,6 +87,7 @@ export function App() {
 
   return (
     <HashRouter>
+      <SalidaDelEntreno />
       {compartida ? (
         // Rutina compartida: se ve con o sin cuenta (es lo que abre el enlace del amigo)
         <Routes>
