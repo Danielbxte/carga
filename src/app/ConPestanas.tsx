@@ -28,7 +28,7 @@ function altoReal(): number {
 
 /** Alto real de la pantalla en una variable CSS. iOS a veces da un alto erróneo justo al abrir la app
     y lo corrige después sin avisar, así que se vuelve a medir unas cuantas veces al principio. */
-function useAltoPantalla() {
+export function useAltoPantalla() {
   useLayoutEffect(() => {
     const medir = () => document.documentElement.style.setProperty('--alto-app', `${altoReal()}px`);
     // Si venimos de una pantalla larga (resumen, informe…), el documento puede seguir desplazado

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { arrancarSincronizacion, limpiarNotificaciones, prepararSoloMovil, supabaseConfigurado, useSesion } from '../datos/index.ts';
-import { ConPestanas } from './ConPestanas.tsx';
+import { ConPestanas, useAltoPantalla } from './ConPestanas.tsx';
 import { Detalle } from './Detalle.tsx';
 import { AccesoPage } from '../secciones/acceso/AccesoPage.tsx';
 import { Landing } from '../secciones/acceso/Landing.tsx';
@@ -27,6 +27,8 @@ export function App() {
   const sesion = useSesion();
   const [verAcceso, setVerAcceso] = useState(veAccesoDirecto);
   const [novedades, setNovedades] = useState(hayNovedadesSinVer);
+  // Alto real de la pantalla para toda la app (la del entreno lo usa para dejar fijas cabecera y pie)
+  useAltoPantalla();
   // Al volver a la app se quitan las notificaciones del descanso que se hayan quedado en la pantalla
   useEffect(() => {
     const alVolver = () => { if (document.visibilityState === 'visible') void limpiarNotificaciones(); };

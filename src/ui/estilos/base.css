@@ -99,3 +99,9 @@ a, img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 /* Con las pestañas, el documento mide justo la pantalla y no se desplaza (cada pestaña tiene su propio scroll) */
 html:has(.marco), body:has(.marco) { height: var(--alto-app, 100dvh); overflow: hidden; overscroll-behavior: none; }
 body:has(.marco) #raiz { height: 100%; position: relative; }
+
+/* Entreno: cabecera (barra, descanso y tira de ejercicios) y pie fijos; solo se desliza el centro con las series */
+.entreno-fijo { height: var(--alto-app, 100dvh); min-height: 0; overflow: hidden; }
+.entreno-fijo > * { flex: none; }
+.entreno-fijo > .entreno__centro { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html:has(.entreno-fijo), body:has(.entreno-fijo) { height: var(--alto-app, 100dvh); overflow: hidden; overscroll-behavior: none; }

@@ -25,6 +25,16 @@ export interface Version {
 
 export const VERSIONES: Version[] = [
   {
+    version: '1.2.1',
+    fecha: 'Diciembre 2026',
+    lema: 'La pantalla del entreno deja fijos la cabecera y el pie.',
+    nuevo: [],
+    mejorado: [
+      { icono: 'lineas', titulo: 'Cabecera y pie fijos al entrenar', texto: 'El descanso, los ejercicios y «anterior / siguiente» no se mueven; solo se desliza la zona de las series.' },
+    ],
+    arreglado: [],
+  },
+  {
     version: '1.2',
     fecha: 'Diciembre 2026',
     lema: 'Notificaciones que no se acumulan y una pantalla de entreno más clara.',

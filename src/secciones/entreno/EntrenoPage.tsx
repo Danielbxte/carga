@@ -60,7 +60,7 @@ export function EntrenoPage() {
   };
 
   return (
-    <div className="pantalla pantalla--pie">
+    <div className="pantalla pantalla--pie entreno-fijo">
       <div className="cabecera" style={{ padding: 'calc(env(safe-area-inset-top) + 8px) 12px 10px', gap: 8 }}>
         <BarraSuperior
           rutina={b.nombre.toUpperCase()}
@@ -82,7 +82,7 @@ export function EntrenoPage() {
       </TiraOrdenable>
 
       {actual && ficha ? (
-        <div className="pantalla__contenido" style={{ padding: '12px 12px 0', gap: 12 }}>
+        <div className="pantalla__contenido entreno__centro" style={{ padding: '12px 12px 16px', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '56px minmax(0, 1fr) 44px', gap: 12, alignItems: 'center' }}>
             <span style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel)', fontSize: 24, fontWeight: 500, color: 'var(--ink)' }}>{String(e.activo + 1).padStart(2, '0')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -129,13 +129,13 @@ export function EntrenoPage() {
           ) : null}
         </div>
       ) : (
-        <div className="pantalla__contenido">
+        <div className="pantalla__contenido entreno__centro">
           <span className="c-empty__text">Este entrenamiento aún no tiene ejercicios.</span>
           <Boton onClick={() => setElegir('añadir')}>Añadir ejercicio</Boton>
         </div>
       )}
 
-      <nav style={{ marginTop: 'auto', borderTop: '1px solid var(--hairline)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', alignItems: 'center', padding: '6px 12px calc(env(safe-area-inset-bottom) + 8px)' }}>
+      <nav style={{ marginTop: 'auto', flex: 'none', borderTop: '1px solid var(--hairline)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', alignItems: 'center', padding: '6px 12px calc(env(safe-area-inset-bottom) + 8px)' }}>
         <button type="button" disabled={e.activo === 0} onClick={() => e.irA(e.activo - 1)} className="c-label"
           style={{ background: 'none', border: 0, minHeight: 48, textAlign: 'left', padding: 0, color: 'var(--ink)', letterSpacing: '0.12em', opacity: e.activo === 0 ? 0.3 : 1, cursor: 'pointer' }}>← ANTERIOR</button>
         <span className="c-label" style={{ letterSpacing: '0.12em' }}>{String(e.activo + 1).padStart(2, '0')} / {String(b.ejercicios.length).padStart(2, '0')}</span>
